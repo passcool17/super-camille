@@ -25,7 +25,8 @@
 
 ## Ressources, sources et licences
 - **Moteur WebGL2 mono-fichier** : adapté de `super-mario-realism` (copie locale `/workspace/super-mario-realism`, jamais modifiée), avec personnage procédural 3D reconstruit pour Camille (cheveux blonds longs, lunettes rondes, hoodie brun chocolat, sac rose, jeans bleus, Converse noires/blanches).
-- **Voix de Camille (français québécois)** : 10 extraits MP3 mono 44,1 kHz 96 kbps (~-16 LUFS) dans `./assets/voices/` + `manifest.json`, générés par le bot Voix avec ElevenLabs (*Claudia – Quebec French*, `WW0JfNPk5DgcQdM0d6X6`, `eleven_v4`, accent `fr-quebec`, sans filtre robot).
+- **Voix de Camille (français québécois)** : 10 extraits MP3 mono 44,1 kHz 96 kbps (-16,4 à -16,0 LUFS) dans `./assets/voices/` + `manifest.json`, générés par le bot Voix avec ElevenLabs. **Depuis le 27 déc. 2026 : Essai 1 « Camille Jeune QC »** (`voice_id` `45z95wv0Dv73XyT9A3RL`, `eleven_v4`, accent `fr-quebec`), voix naturelle **sans pitch-shift** et sans filtre robot (remplace le candidat B +3,5 demi-tons). Les fichiers sont chargés avec `?v=essai1` (manifeste et MP3) pour ne jamais resservir d’anciens extraits en cache ; aucun service worker dans ce jeu.
+- **Mix des voix en jeu** (`CamilleVoices`) : avant, les voix jouaient dans un `AudioContext` séparé, gain 0,95, directement vers la sortie (hors du bus du jeu, d’où un rendu détaché et fort, « mégaphone »). Maintenant, elles passent par le contexte audio du jeu et son bus principal (`masterGain` 0,82 → compresseur → limiteur), comme les effets et l’ambiance, avec un gain de 0,8 (≈ 0,66 effectif) et seulement un passe-haut très doux à 90 Hz (pas d’égalisation mégaphone). Le mode muet coupe toujours les voix (vérification `audioMuted` + bus principal) ; déblocage au premier geste inchangé.
 - **Aperçu social** : `og-image.jpg` (1200×630), balises Open Graph et Twitter Card (`summary_large_image`).
 
 ## Vérifications (27 déc. 2026)

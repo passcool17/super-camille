@@ -3,16 +3,15 @@
     "tool": "ElevenLabs",
     "model": "eleven_v4",
     "language_code": "fr",
-    "voice_id": "WW0JfNPk5DgcQdM0d6X6",
-    "voice_name": "Claudia – Quebec French",
+    "voice_id": "45z95wv0Dv73XyT9A3RL",
+    "voice_name": "Camille Jeune QC",
+    "source": "ElevenLabs Voice Design, Essai 1 (generated_voice_id 45z95wv0Dv73XyT9A3RL), saved to voice slot",
     "accent": "fr-quebec",
     "gender": "female",
-    "age": "young",
-    "description": "A warm, confident Québécois French voice with clear articulation and a friendly, trustworthy tone. Ideal for customer service, narration, and conversational AI.",
-    "library": true,
-    "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)",
-    "pitch_shift_filter": "rubberband=pitch=1.22405:formant=shifted:pitchq=quality",
-    "source_backup": "/workspace/voix/super-camille/avant-candidat-b/"
+    "description": "An early-20s young adult Quebecois woman from Montreal with a very light, bright, airy, cheerful, bubbly animated cartoon-style voice, naturally high-pitched and lively, clear warm Quebec French accent, speaking playfully and enthusiastically.",
+    "library": false,
+    "pitch_shift": "none (natural Voice Design Essai 1)",
+    "source_backup": "/workspace/voix/super-camille/avant-essai1/"
   },
   "format": {
     "container": "mp3",
@@ -20,7 +19,7 @@
     "sample_rate_hz": 44100,
     "bit_rate_kbps": 96,
     "loudness_lufs": -16,
-    "true_peak_max_dbtp": -1,
+    "true_peak_max_dbtp": -1.5,
     "head_silence_ms": 30,
     "tail_silence_ms": 60,
     "robotic_filter": false
@@ -31,11 +30,11 @@
       "file": "title.mp3",
       "category": "title",
       "text": "Super Camille ! C'est parti !",
-      "duration_s": 2.377,
-      "size_bytes": 28883,
-      "lufs": -15.97,
-      "true_peak_dbtp": -1.71,
-      "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)"
+      "duration_s": 2.534,
+      "size_bytes": 30764,
+      "lufs": -16.1,
+      "true_peak_dbtp": -1.8,
+      "pitch_shift": "none (natural Voice Design Essai 1)"
     },
     {
       "key": "jump1",
@@ -44,31 +43,31 @@
       "text": "Hop !",
       "duration_s": 0.627,
       "size_bytes": 7880,
-      "lufs": -16.0,
-      "true_peak_dbtp": -1.59,
-      "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)"
+      "lufs": -16.4,
+      "true_peak_dbtp": -2.8,
+      "pitch_shift": "none (natural Voice Design Essai 1)"
     },
     {
       "key": "jump2",
       "file": "jump2.mp3",
       "category": "jump",
       "text": "Youhou !",
-      "duration_s": 1.123,
-      "size_bytes": 13836,
-      "lufs": -16.05,
-      "true_peak_dbtp": -2.9,
-      "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)"
+      "duration_s": 1.176,
+      "size_bytes": 14463,
+      "lufs": -16.4,
+      "true_peak_dbtp": -3.6,
+      "pitch_shift": "none (natural Voice Design Essai 1)"
     },
     {
       "key": "jump3",
       "file": "jump3.mp3",
       "category": "jump",
       "text": "Wouah, trop haut !",
-      "duration_s": 1.959,
-      "size_bytes": 23867,
-      "lufs": -16.03,
-      "true_peak_dbtp": -1.68,
-      "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)"
+      "duration_s": 1.985,
+      "size_bytes": 24181,
+      "lufs": -16.0,
+      "true_peak_dbtp": -2.0,
+      "pitch_shift": "none (natural Voice Design Essai 1)"
     },
     {
       "key": "fire1",
@@ -77,20 +76,20 @@
       "text": "Prends ça !",
       "duration_s": 0.888,
       "size_bytes": 11015,
-      "lufs": -16.05,
-      "true_peak_dbtp": -1.74,
-      "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)"
+      "lufs": -16.4,
+      "true_peak_dbtp": -1.9,
+      "pitch_shift": "none (natural Voice Design Essai 1)"
     },
     {
       "key": "fire2",
       "file": "fire2.mp3",
       "category": "fire",
       "text": "Feu !",
-      "duration_s": 0.81,
-      "size_bytes": 10075,
-      "lufs": -15.96,
-      "true_peak_dbtp": -1.61,
-      "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)"
+      "duration_s": 0.836,
+      "size_bytes": 10388,
+      "lufs": -16.4,
+      "true_peak_dbtp": -2.9,
+      "pitch_shift": "none (natural Voice Design Essai 1)"
     },
     {
       "key": "hurt1",
@@ -99,20 +98,20 @@
       "text": "Aïe !",
       "duration_s": 0.914,
       "size_bytes": 11328,
-      "lufs": -15.97,
-      "true_peak_dbtp": -3.1,
-      "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)"
+      "lufs": -16.1,
+      "true_peak_dbtp": -2.0,
+      "pitch_shift": "none (natural Voice Design Essai 1)"
     },
     {
       "key": "hurt2",
       "file": "hurt2.mp3",
       "category": "hurt",
       "text": "Oups !",
-      "duration_s": 0.862,
-      "size_bytes": 10702,
-      "lufs": -15.98,
-      "true_peak_dbtp": -1.68,
-      "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)"
+      "duration_s": 0.81,
+      "size_bytes": 10075,
+      "lufs": -16.1,
+      "true_peak_dbtp": -1.9,
+      "pitch_shift": "none (natural Voice Design Essai 1)"
     },
     {
       "key": "win1",
@@ -121,21 +120,21 @@
       "text": "Oui ! Victoire !",
       "duration_s": 2.038,
       "size_bytes": 24808,
-      "lufs": -15.99,
-      "true_peak_dbtp": -1.43,
-      "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)"
+      "lufs": -16.4,
+      "true_peak_dbtp": -2.2,
+      "pitch_shift": "none (natural Voice Design Essai 1)"
     },
     {
       "key": "win2",
       "file": "win2.mp3",
       "category": "win",
       "text": "Génial ! On a réussi !",
-      "duration_s": 2.168,
-      "size_bytes": 26375,
-      "lufs": -15.98,
-      "true_peak_dbtp": -1.62,
-      "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)"
+      "duration_s": 2.351,
+      "size_bytes": 28569,
+      "lufs": -16.0,
+      "true_peak_dbtp": -1.9,
+      "pitch_shift": "none (natural Voice Design Essai 1)"
     }
   ],
-  "pitch_shift": "+3.5 semitones (rubberband pitch+formants, Candidat B)"
+  "pitch_shift": "none (natural Voice Design Essai 1)"
 }

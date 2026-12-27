@@ -39758,7 +39758,10 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       playCheckpoint: playCheckpoint,
       playLevelCleared: playLevelCleared,
       playMushroomBounce: playMushroomBounce,
-      playUiClick: playUiClick
+      playUiClick: playUiClick,
+      // Camille voices: shared context + master bus (mute, compressor, limiter)
+      get ctx() { return _ctx; },
+      get masterBus() { return _masterGain; }
     };
   })();
 
@@ -42081,6 +42084,8 @@ window.addEventListener('DOMContentLoaded', () => {
 // user gesture. Missing manifest or clips are ignored silently: the game keeps working without them.
 (function(){
   var BASE='./assets/voices/';
+  var VER='?v=essai1'; // cache-bust: never reuse older pitch-shifted clips
+  var VOICE_GAIN=0.8; // into the game master bus (0.82) => ~0.66 effective, same chain as SFX/music
   var KNOWN=['title','jump1','jump2','jump3','fire1','fire2','hurt1','hurt2','win1','win2'];
   var GROUPS={title:['title'],jump:['jump1','jump2','jump3'],fire:['fire1','fire2'],hurt:['hurt1','hurt2'],win:['win1','win2']};
   var COOLDOWN={title:0,jump:1600,fire:1100,hurt:1300,win:0};
@@ -42090,16 +42095,22 @@ window.addEventListener('DOMContentLoaded', () => {
   var log=[];
   function now(){return performance.now()}
   function muted(){try{var S=window.SMR&&SMR.State;return !!(S&&S.settings&&S.settings.audioMuted)}catch(e){return false}}
+  function synth(){try{return window.SMR&&SMR.AudioHUD&&SMR.AudioHUD.synth||null}catch(e){return null}}
   function audioCtx(){
+    // Prefer the game's own AudioContext so voices share its output chain.
+    try{var s=synth();if(s&&s.ctx){if(ctx&&ctx!==s.ctx){try{ctx.close()}catch(e){}}ctx=s.ctx;return ctx}}catch(e){}
     if(ctx)return ctx;
-    try{var synth=window.SMR&&SMR.AudioHUD&&SMR.AudioHUD.synth;if(synth&&synth.ctx)ctx=synth.ctx}catch(e){}
-    if(!ctx){try{var C=window.AudioContext||window.webkitAudioContext;if(C)ctx=new C()}catch(e){ctx=null}}
+    try{var C=window.AudioContext||window.webkitAudioContext;if(C)ctx=new C()}catch(e){ctx=null}
     return ctx
+  }
+  function voiceOut(c){
+    try{var s=synth();if(s&&s.ctx===c&&s.masterBus)return s.masterBus}catch(e){}
+    return c.destination
   }
   function loadManifest(){
     if(loading)return loading;
     if(location.protocol==='file:'){available=[];loading=Promise.resolve(available);return loading}
-    loading=fetch(BASE+'manifest.json',{cache:'no-cache'}).then(function(r){
+    loading=fetch(BASE+'manifest.json'+VER,{cache:'no-cache'}).then(function(r){
       if(!r.ok)return null;
       return r.json().catch(function(){return null})
     }).then(function(m){
@@ -42118,7 +42129,7 @@ window.addEventListener('DOMContentLoaded', () => {
   function getBuffer(name){
     if(buffers[name])return buffers[name];
     var c=audioCtx();if(!c)return Promise.resolve(null);
-    buffers[name]=fetch(BASE+name+'.mp3').then(function(r){if(!r.ok)return null;return r.arrayBuffer()}).then(function(ab){
+    buffers[name]=fetch(BASE+name+'.mp3'+VER).then(function(r){if(!r.ok)return null;return r.arrayBuffer()}).then(function(ab){
       if(!ab)return null;
       return new Promise(function(res){try{c.decodeAudioData(ab,function(b){res(b)},function(){res(null)})}catch(e){res(null)}})
     }).catch(function(){return null});
@@ -42143,8 +42154,11 @@ window.addEventListener('DOMContentLoaded', () => {
         }
         var c=audioCtx();if(!c)return;
         if(c.state==='suspended'){try{c.resume()}catch(e){}}
-        var src=c.createBufferSource(),g=c.createGain();
-        src.buffer=buf;g.gain.value=0.95;src.connect(g);g.connect(c.destination);
+        var out=voiceOut(c),onBus=out!==c.destination;
+        var src=c.createBufferSource(),g=c.createGain(),hp=c.createBiquadFilter();
+        hp.type='highpass';hp.frequency.value=90;hp.Q.value=0.707; // gentle rumble cut only, no megaphone EQ
+        src.buffer=buf;g.gain.value=onBus?VOICE_GAIN:VOICE_GAIN*0.82;
+        src.connect(hp);hp.connect(g);g.connect(out);
         src.onended=function(){if(current===src){current=null;currentKind=null}};
         try{src.start()}catch(e){return}
         current=src;currentKind=kind;last[kind]=now();
@@ -42177,7 +42191,7 @@ window.addEventListener('DOMContentLoaded', () => {
   }
   function init(){hookStart();hookEvents();setInterval(function(){if(current&&muted())stopCurrent()},250)}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
-  window.CamilleVoices={play:play,log:log,stop:stopCurrent,get available(){return available},get playing(){return currentKind}};
+  window.CamilleVoices={play:play,log:log,stop:stopCurrent,version:'essai1',gain:VOICE_GAIN,mix:function(){var c=audioCtx();var s=synth();return {sharedCtx:!!(s&&s.ctx&&s.ctx===c),onMasterBus:!!(c&&voiceOut(c)!==c.destination),gain:VOICE_GAIN}},get available(){return available},get playing(){return currentKind}};
 })();
 </script>
 </body>
