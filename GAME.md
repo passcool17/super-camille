@@ -5,15 +5,16 @@
 - **État** : Interface en français québécois (fr-CA) par défaut : écran titre, menus, HUD, Labo réalisme, pause, fin de zone, partie terminée, victoire, indices, boutons tactiles, messages d’erreur, balises `<title>`, description, Open Graph (`og:locale` fr_CA) et Twitter Card. Aperçu social `og-image.jpg` (1200×630) régénéré depuis l’écran titre en français. Camille affinée, icône de vies Camille dans le HUD, cheveux adoucis et voix québécoises Claudia inchangés. En attente du test QA mobile et d’un test réel sur Samsung Galaxy S20 FE.
 
 ## Tir verrouillé sans fleur de feu
-- Au début de chaque zone, après un redémarrage de zone et après une mort, Camille **ne peut pas tirer** : `F`, le clic/toucher sur le décor et le bouton `Tir` ne lancent aucun projectile. Un essai affiche « Trouve une fleur de feu cachée ! » (au plus une fois toutes les 3,5 s) avec un petit clic.
-- Le décor est celui d’origine : aucun bloc invisible ajouté. Les fleurs de feu déjà présentes dans le jeu débloquent le tir :
-  - Zone 01 Aqueduc : bloc « ? » `l0_q4` (x 50, y 10) sur la terrasse haute de l’aqueduc, qu’on atteint avec le champignon-ressort vers x 43,5.
-  - Zone 02 Viaduc : bloc « ? » `l1_q2` (x 72, y 5,2), juste après la balise de contrôle (x 64,5).
-  - Zone 03 Fonderie : bloc « ? » `l2_q3` (x 80, y 5,2), avant l’arène du boss.
-  - Dans chaque zone, les caisses suspendues des plateformes arrière (palans) cachent aussi une fleur : zone 1 vers x 9,2 et 66,2 ; zone 2 vers x 12,5 et 71,2 ; zone 3 vers x 12,0 et 55,3. Pour les faire tomber, il faut allumer la mèche du palan, donc avoir déjà le feu (ou toucher la caisse, ce qui vise aussi un tir).
-- Une fleur donne toujours le feu, même si Camille est petite. En la touchant : `Tir` s’allume, le badge fleur du HUD passe en couleur, son de bonus, voix de Camille (« Feu ! ») et message « Fleur de feu trouvée ! Le bouton Tir est débloqué. ».
+- Au début de la partie, Camille est petite et **n’a pas le pouvoir de feu** : `F`, le clic/toucher sur le décor et le bouton `Tir` ne lancent aucun projectile (ni boule de feu, ni étincelle). Un essai affiche « Prends une fleur de feu pour tirer. » (au plus une fois toutes les 3,5 s) avec un petit clic. Le bouton `Tir` a alors l’étiquette d’accessibilité « Tir verrouillé : prends une fleur de feu ».
+- Le mécanisme des fleurs est celui d’origine (`5d24228`) :
+  - Règle « intelligente » d’origine rétablie : un bloc « ? » à champignon ou à fleur donne un champignon si Camille est petite, et une fleur si elle est déjà grande.
+  - Les fleurs des caisses suspendues (palans) donnent le feu comme à l’origine.
+  - Le feu se garde en passant à la zone suivante, comme à l’origine ; une mort fait revenir Camille petite, sans feu.
+  - Zone 01 Aqueduc : bloc « ? » `l0_q4` (x 50, y 10) sur la terrasse haute. Zone 02 Viaduc : `l1_q2` (x 72, y 5,2). Zone 03 Fonderie : `l2_q3` (x 80, y 5,2).
+- Roue ambrée / palan sans feu : à l’origine, sans feu, `F` ou un toucher sur le décor lançait une petite étincelle qui pouvait allumer la mèche du palan. Comme plus rien n’est lancé sans feu, **toucher la roue ambrée ou la caisse suspendue allume maintenant la mèche directement**, sans projectile. `F` et le bouton `Tir` sans cible restent sans effet et affichent le message de tir verrouillé.
+- En prenant le feu : `Tir` s’allume, le badge fleur du HUD passe en couleur, son de bonus, voix de Camille et message « Fleur de feu trouvée ! Le bouton Tir est débloqué. ».
 - Un coup reçu avec le feu retire le feu (Camille reste grande) et reverrouille `Tir` et le badge ; le message de déblocage disparaît tout de suite.
-- Le bouton tactile `Tir` est grisé avec un cadenas quand le tir est verrouillé, orange lumineux quand il est débloqué. Un petit badge fleur dans le HUD en haut indique l’état (grisé + cadenas / couleur).
+- Le bouton tactile `Tir` est grisé avec un cadenas quand le tir est verrouillé, orange lumineux quand il est débloqué. Un petit badge fleur dans le HUD en haut indique l’état.
 
 ## Contrôles
 - **Clavier (ordinateur)** : `A` / `D` ou flèches gauche/droite (bouger), `W` / `S` (profondeur 2.5D), `Espace` (sauter), `Maj` (courir), `F` (tirer), `C` (caméra), `P` (pause), `F2` (Labo réalisme).

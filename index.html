@@ -1659,8 +1659,6 @@
     loadLevel(idx, opts) {
       const safeIdx = clamp(idx | 0, 0, Math.max(0, State.levelCount - 1));
       State.levelIndex = safeIdx;
-      // Each zone starts without fire power: Camille must find the hidden fire flower again
-      if (State.powerState >= 2) State.powerState = 1;
       if(State.mode!=='title')this._entry={idx:safeIdx,
         coins:State.coins,score:State.score,cores:State.conduitCores,power:State.powerState,lives:State.lives};
       State.curtainTime = 0;
@@ -35589,7 +35587,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
 
     // Classic Mario smart power-up rule: Mushroom if Standard (0), upgrades to Ember Flower if Super+ (>= 1)!
     let actualType = rewardType;
-    if (rewardType === 'mushroom') {
+    if (rewardType === 'mushroom' || rewardType === 'flower') {
       actualType = State.powerState === 0 ? 'mushroom' : 'flower';
     }
 
@@ -36117,10 +36115,17 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       if (State.powerState >= 2) {
         _tryShootPlayerFireball(p);
       } else {
-        // Fire locked until Camille touches a fire flower: no shot, gentle feedback (cooldown)
+        // Fire locked until Camille has a fire flower: no shot, gentle feedback (cooldown).
+        // Exception: a tap on a hanging-crate hoist (wick / crate) lights it directly, as the
+        // original spark shot did, so the crate flower stays reachable without fire.
+        const tapAim = SMR.City.aim, tapTarget = tapAim && tapAim.tap ? tapAim.target : null;
         SMR.City.aim = null;
         p.fireCooldown = 0.4;
-        Events.emit('fire:locked', { pos: [p.x + p.w * 0.5, p.y + p.h, p.z || 0] });
+        let lit = false;
+        if (tapTarget && (tapTarget.kind === 'wick' || tapTarget.kind === 'freight') && typeof tapTarget.trigger === 'function') {
+          try { lit = !!tapTarget.trigger(tapTarget, 'player', tapTarget.pos, 0.774, false, null); } catch (e) { lit = false; }
+        }
+        if (!lit) Events.emit('fire:locked', { pos: [p.x + p.w * 0.5, p.y + p.h, p.z || 0] });
       }
     }
 
@@ -40833,7 +40838,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     if(x<q.lo+.316&&q===first&&State.levelIndex===0){
        if(r.state==='ready'){
          if(x<4.57){
-            return State.powerState>=2?line('<b>D</b> Va à droite &nbsp; <b>F</b> Tire sur le palan','Tiens <b>→</b> pour avancer. Touche <b>Tir</b> pour allumer le palan.'):line('<b>D</b> Va à droite.','Tiens <b>→</b> pour avancer.')
+            return line('<b>D</b> Va à droite &nbsp; <b>F</b> Tire sur le palan','Tiens <b>→</b> pour avancer. Touche <b>Tir</b> pour allumer le palan.')
          }
          return line('Clique sur la <b>roue ambrée</b> pour faire tomber la caisse.','Touche la <b>roue ambrée</b> derrière les pièces.')
        }
@@ -40843,7 +40848,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
        if(r.state==='ready'&&State.powerState<2&&x<a.cargo+.039){
          if(!seen&&z> -1.61&&x>a.lo+.464)
           return line('<b>W</b> Monte sur la plateforme arrière &nbsp; <b>S</b> Reviens','Tiens <b>Loin</b> pour explorer la plateforme arrière.');
-         return State.powerState>=2?line('<b>F</b> Allume le palan, ou clique sur la caisse suspendue.','Touche la caisse suspendue pour brûler la corde.'):'Pas encore de feu ? Trouve une fleur de feu cachée dans la zone.'
+         return line('<b>F</b> Allume le palan, ou clique sur la caisse suspendue.','Touche la caisse suspendue pour brûler la corde.')
        }
        if(open&&z> -2.51&&r.time<16.)
           return line('Tiens <b>W</b> pour prendre la fleur sur la plateforme arrière.','Tiens <b>Loin</b> pour atteindre la fleur derrière toi.');
@@ -41719,7 +41724,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       if (_els.tFire) {
         _els.tFire.classList.toggle('power', pState===2);
         _els.tFire.classList.toggle('locked', pState!==2);
-        _els.tFire.setAttribute('aria-label', pState===2 ? 'Tirer' : 'Tir verrouillé : trouve une fleur de feu cachée');
+        _els.tFire.setAttribute('aria-label', pState===2 ? 'Tirer' : 'Tir verrouillé : prends une fleur de feu');
       }
       const badge = _els.fireBadge || (_els.fireBadge = document.getElementById('smr-fire-badge'));
       if (badge && _fireBadgeState !== (pState===2)) {
@@ -41945,7 +41950,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       if (now - _fireLockHintAt < 3500) return;
       _fireLockHintAt = now;
       AudioSynth.playUiClick();
-      _showToast('Trouve une fleur de feu cachée !', 2.2);
+      _showToast('Prends une fleur de feu pour tirer.', 2.2);
     });
     Events.on('player:fire', AudioSynth.playFireball);
     Events.on('enemy:stomped', AudioSynth.playEnemyStomped);
