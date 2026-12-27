@@ -11,10 +11,21 @@
   - Les fleurs des caisses suspendues (palans) donnent le feu comme à l’origine.
   - Le feu se garde en passant à la zone suivante, comme à l’origine ; une mort fait revenir Camille petite, sans feu.
   - Zone 01 Aqueduc : bloc « ? » `l0_q4` (x 50, y 10) sur la terrasse haute. Zone 02 Viaduc : `l1_q2` (x 72, y 5,2). Zone 03 Fonderie : `l2_q3` (x 80, y 5,2).
-- Roue ambrée / palan sans feu : à l’origine, sans feu, `F` ou un toucher sur le décor lançait une petite étincelle qui pouvait allumer la mèche du palan. Comme plus rien n’est lancé sans feu, **toucher la roue ambrée ou la caisse suspendue allume maintenant la mèche directement**, sans projectile. `F` et le bouton `Tir` sans cible restent sans effet et affichent le message de tir verrouillé.
+- Roue ambrée / palan sans feu : à l’origine, sans feu, `F` ou un toucher sur le décor lançait une petite étincelle qui pouvait allumer la mèche du palan. Comme plus rien n’est lancé sans feu, **le palan prêt s’allume maintenant directement, sans projectile**, de trois façons :
+  1. clic (ordinateur) ou toucher (mobile) sur la **roue ambrée** ;
+  2. clic ou toucher directement sur la **caisse suspendue** ;
+  3. touche `F` ou bouton `Tir` quand Camille est près du palan et tournée vers lui (même visée automatique que le tir d’origine, `City.select`, qui choisit la roue ambrée).
+  Dans ces trois cas, aucun message de tir verrouillé. Partout ailleurs sans feu (loin d’un palan prêt, ou palan déjà allumé), `F`, `Tir` et un clic/toucher ailleurs sur le décor restent verrouillés : aucun projectile, message « Prends une fleur de feu pour tirer. ».
 - En prenant le feu : `Tir` s’allume, le badge fleur du HUD passe en couleur, son de bonus, voix de Camille et message « Fleur de feu trouvée ! Le bouton Tir est débloqué. ».
 - Un coup reçu avec le feu retire le feu (Camille reste grande) et reverrouille `Tir` et le badge ; le message de déblocage disparaît tout de suite.
 - Le bouton tactile `Tir` est grisé avec un cadenas quand le tir est verrouillé, orange lumineux quand il est débloqué. Un petit badge fleur dans le HUD en haut indique l’état.
+
+## Musique (Suno)
+- 6 pistes instrumentales générées avec Suno pour le compte `@passcool17` (PassCool_17), dans `assets/music/` : `menu_titre.mp3` (titre / menu, en boucle), `zone1_aqueduc.mp3`, `zone2_viaduc.mp3`, `zone3_fonderie.mp3` (en boucle), `reussite_victoire.mp3` (fin de zone / victoire, une fois), `echec_defaite.mp3` (partie terminée, une fois). MP3 stéréo 128 kb/s, environ -16 LUFS. Chargées avec `?v=suno1`.
+- Licence : pistes créées sur Suno par/pour PassCool_17 ; usage selon les conditions Suno du compte.
+- Contrôleur `CamilleMusic` (fin de `index.html`) : éléments `<audio>` en flux (pas de décodage complet en mémoire), volume 0,39, fondus d’environ 0,5 s entre pistes, démarrage au premier geste. Suit le mode muet du jeu, se met en pause pendant la pause et quand l’onglet passe en arrière-plan, et baisse à 0,18 quand une voix de Camille parle.
+- L’ancien fond musical procédural (nappe harmonique « pad » de l’ambiance) est coupé pour ne jamais se superposer aux pistes Suno ; les effets sonores et les ambiances (brise, pluie, magma) restent.
+- Vérification : `window.CamilleMusic.info()` donne la piste, l’état, le volume, le ducking et le mode muet.
 
 ## Contrôles
 - **Clavier (ordinateur)** : `A` / `D` ou flèches gauche/droite (bouger), `W` / `S` (profondeur 2.5D), `Espace` (sauter), `Maj` (courir), `F` (tirer), `C` (caméra), `P` (pause), `F2` (Labo réalisme).

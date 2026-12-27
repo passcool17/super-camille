@@ -36116,14 +36116,28 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
         _tryShootPlayerFireball(p);
       } else {
         // Fire locked until Camille has a fire flower: no shot, gentle feedback (cooldown).
-        // Exception: a tap on a hanging-crate hoist (wick / crate) lights it directly, as the
-        // original spark shot did, so the crate flower stays reachable without fire.
-        const tapAim = SMR.City.aim, tapTarget = tapAim && tapAim.tap ? tapAim.target : null;
+        // Exceptions, without any projectile, as the original spark shot could light the hoist:
+        //  1) a click/tap (desktop mouse or mobile touch) on the amber wheel (wick) or the hanging crate (freight);
+        //  2) F / Tir with no click, when the game's own auto-aim (City.select) picks a ready hoist
+        //     (wick, auto:true) near and in front of Camille.
+        const aim = SMR.City.aim;
         SMR.City.aim = null;
         p.fireCooldown = 0.4;
+        let target = null;
+        if (aim) {
+          if (aim.tap && aim.target && (aim.target.kind === 'wick' || aim.target.kind === 'freight')) target = aim.target;
+        } else {
+          let auto = null;
+          try { auto = SMR.City.select(p); } catch (e) { auto = null; }
+          if (auto && auto.target && auto.target.kind === 'wick') target = auto.target;
+        }
         let lit = false;
-        if (tapTarget && (tapTarget.kind === 'wick' || tapTarget.kind === 'freight') && typeof tapTarget.trigger === 'function') {
-          try { lit = !!tapTarget.trigger(tapTarget, 'player', tapTarget.pos, 0.774, false, null); } catch (e) { lit = false; }
+        if (target && typeof target.trigger === 'function') {
+          const rig = (SMR.City.yards || []).map(q => q && q.rig).find(r => r && (r.lamp === target || r.box === target));
+          if (rig && rig.state === 'ready') {
+            try { target.trigger(target, 'player', target.pos, 0.774, false, null); } catch (e) {}
+            lit = rig.state !== 'ready';
+          }
         }
         if (!lit) Events.emit('fire:locked', { pos: [p.x + p.w * 0.5, p.y + p.h, p.z || 0] });
       }
@@ -38778,7 +38792,8 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       if (_padGain) {
         const breathe = 0.78 + 0.22 * Math.sin(t * 0.32);
         const titleBoost = State.mode === 'title' ? 1.25 : 0.9;
-        _padGain.gain.setTargetAtTime(Math.max(0.0001, _wMist * 0.075 * breathe * titleBoost * pauseScale), now, 0.25);
+        // Harmonic pad (procedural music bed) silenced: replaced by the Suno music tracks (CamilleMusic).
+        _padGain.gain.setTargetAtTime(0.0001, now, 0.25);
       }
 
       if (_rainFilter && _rainLowGain && _rainHighGain) {
@@ -42197,6 +42212,93 @@ window.addEventListener('DOMContentLoaded', () => {
   function init(){hookStart();hookEvents();setInterval(function(){if(current&&muted())stopCurrent()},250)}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
   window.CamilleVoices={play:play,log:log,stop:stopCurrent,version:'essai1',gain:VOICE_GAIN,mix:function(){var c=audioCtx();var s=synth();return {sharedCtx:!!(s&&s.ctx&&s.ctx===c),onMasterBus:!!(c&&voiceOut(c)!==c.destination),gain:VOICE_GAIN}},get available(){return available},get playing(){return currentKind}};
+})();
+</script>
+<script>
+// CamilleMusic: Suno instrumental tracks (menu, 3 zones, victory, defeat), streamed with <audio>.
+// Replaces the procedural harmonic pad. Volume via HTMLMediaElement.volume (reliable on mobile).
+(function(){
+  var BASE='./assets/music/', VER='?v=suno1';
+  var LOOP={menu_titre:true,zone1_aqueduc:true,zone2_viaduc:true,zone3_fonderie:true,reussite_victoire:false,echec_defaite:false};
+  var ZONES=['zone1_aqueduc','zone2_viaduc','zone3_fonderie'];
+  var VOL=0.39, DUCK=0.18, FADE=0.5;
+  var els={}, gains={}, cur=null, gesture=false, hidden=false, lastMode=null, oneShotFor=null;
+  function S(){ try{ return window.SMR && SMR.State; }catch(e){ return null; } }
+  function muted(){ var s=S(); return !!(s && s.settings && s.settings.audioMuted); }
+  function speaking(){ try{ return !!(window.CamilleVoices && CamilleVoices.playing); }catch(e){ return false; } }
+  function el(name){
+    if(!els[name]){ var a=new Audio(); a.preload='auto'; a.loop=!!LOOP[name]; a.src=BASE+name+'.mp3'+VER; a.volume=0; els[name]=a; gains[name]=0; }
+    return els[name];
+  }
+  function wanted(){
+    var s=S(); if(!s) return 'menu_titre';
+    var m=s.mode;
+    if(m==='paused') m = s.__musicResumeMode || 'playing';
+    if(m==='gameover') return 'echec_defaite';
+    if(m==='victory'||m==='level_clear') return 'reussite_victoire';
+    if(m==='title') return 'menu_titre';
+    return ZONES[Math.max(0,Math.min(2,s.levelIndex|0))];
+  }
+  function pausedGame(){ var s=S(); return !!(s && s.mode==='paused'); }
+  function shouldPlay(){ return gesture && !muted() && !hidden && !pausedGame(); }
+  function start(name){
+    var a=el(name);
+    if(a.ended && !a.loop){ try{ a.currentTime=0; }catch(e){} }
+    var pr=a.play(); if(pr && pr.catch) pr.catch(function(){});
+  }
+  function switchTo(name){
+    if(cur===name) return;
+    cur=name;
+    var a=el(name);
+    if(!LOOP[name]){ try{ a.currentTime=0; }catch(e){} }
+    if(shouldPlay()) start(name);
+  }
+  var last=performance.now();
+  function tick(){
+    var now=performance.now(), dt=Math.min(0.25,(now-last)/1000); last=now;
+    var s=S();
+    if(s && s.mode!=='paused') s.__musicResumeMode = s.mode;
+    var w=wanted();
+    // One-shot tracks: once started for a given end screen, keep them until the mode changes.
+    if(gesture && w!==cur) switchTo(w);
+    var play=shouldPlay();
+    var duck=speaking();
+    var target=play ? (duck?DUCK:VOL) : 0;
+    var step=dt/FADE;
+    for(var k in els){
+      var a=els[k], g=gains[k];
+      var goal = (k===cur) ? target : 0;
+      if(g<goal) g=Math.min(goal,g+step); else if(g>goal) g=Math.max(goal,g-step);
+      gains[k]=g;
+      var v=Math.max(0,Math.min(1,g));
+      if(Math.abs(a.volume-v)>0.005) { try{ a.volume=v; }catch(e){} }
+      if(k===cur){
+        if(play && a.paused && !(a.ended && !a.loop)) start(k);
+        if(!play && !a.paused && g<=0.001) { try{ a.pause(); }catch(e){} }
+      } else if(!a.paused && g<=0.001) {
+        try{ a.pause(); }catch(e){}
+      }
+    }
+  }
+  function onGesture(){
+    if(gesture) return;
+    gesture=true;
+    // Preload the menu track and the first zone lazily.
+    switchTo(wanted());
+  }
+  ['pointerdown','touchstart','keydown','mousedown'].forEach(function(ev){ window.addEventListener(ev,onGesture,{capture:true,passive:true}); });
+  document.addEventListener('visibilitychange', function(){ hidden=document.hidden; tick(); });
+  setInterval(tick, 50);
+  window.CamilleMusic={
+    get track(){ return cur; },
+    get state(){ var a=cur&&els[cur]; if(!gesture) return 'waiting-gesture'; if(muted()) return 'muted'; if(hidden) return 'hidden'; if(pausedGame()) return 'paused'; return a && !a.paused ? 'playing' : (a && a.ended ? 'ended' : 'stopped'); },
+    get volume(){ return cur ? +(gains[cur]||0).toFixed(3) : 0; },
+    get ducked(){ return speaking(); },
+    get muted(){ return muted(); },
+    get paused(){ return pausedGame(); },
+    get hidden(){ return hidden; },
+    info:function(){ var o={}; for(var k in els){ o[k]={paused:els[k].paused, volume:+els[k].volume.toFixed(3), time:+els[k].currentTime.toFixed(2), loop:els[k].loop, src:els[k].getAttribute('src')}; } return {track:cur, state:this.state, volume:this.volume, ducked:this.ducked, muted:this.muted, mode:S()&&S().mode, level:S()&&S().levelIndex, tracks:o}; }
+  };
 })();
 </script>
 </body>
