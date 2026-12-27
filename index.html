@@ -1659,6 +1659,8 @@
     loadLevel(idx, opts) {
       const safeIdx = clamp(idx | 0, 0, Math.max(0, State.levelCount - 1));
       State.levelIndex = safeIdx;
+      // Each zone starts without fire power: Camille must find the hidden fire flower again
+      if (State.powerState >= 2) State.powerState = 1;
       if(State.mode!=='title')this._entry={idx:safeIdx,
         coins:State.coins,score:State.score,cores:State.conduitCores,power:State.powerState,lives:State.lives};
       State.curtainTime = 0;
@@ -24473,6 +24475,7 @@ SMR.Events.on('fire:contact',e=>{
     if (!r) { r = { pid: ++_colPid, seen: 0, x: 0, y: 0, w: 0, h: 0, z0: 0, z1: 0 }; _colRecs.set(ref, r); }
     slot.pid = r.pid; r.seen = _colSeen; r.x = x; r.y = y; r.w = w; r.h = h; r.z0 = slot.minZ; r.z1 = slot.maxZ;
     slot.kin = KIN;
+    slot.ghost = false;
     if ((slot.vx || slot.vy) && _kinN < KIN_MAX) {
       slot.kin = KIN + 1 + _kinN++; const o = slot.kin * 6;
       SV[o] = slot.vx; SV[o + 1] = slot.vy; DP[o] = DP[o + 1] = 0;
@@ -24537,6 +24540,7 @@ SMR.Events.on('fire:contact',e=>{
           q.x, q.y, q.w || 1, q.h || 1, q.z, q.d !== undefined ? q.d : 1.0,
           0, 0, false, 'question', q.spent ? 'question_spent' : 'question_gold', q
         );
+        _worldColliders[_worldColliderCount - 1].ghost = !!(q.hidden && !q.revealed);
       }
     }
 
@@ -24988,8 +24992,10 @@ SMR.Events.on('fire:contact',e=>{
     // Keep the broadphase X/Y cache; reduce its scratch list in-place against
     // each actor's swept depth. The platform tops and all reagents are 3D.
     const ez=entity.z||0,er=entity.depthRadius||Math.min(.362,w*.331);
+    const risingGhost=(entity.vy||0)>0;
     for(let j=0,n=colliders.length;j<n;j++){
       const b=colliders[j];if(ez+er<=b.minZ+.002||ez-er>=b.maxZ-.002)continue;
+      if(b.ghost&&!risingGhost)continue;
       colliders[colCount++]=b
     }
     // The actor controller samples twice per world tick. A platform is already
@@ -32685,7 +32691,9 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       spent: false,
       bumpTimer: 0,
       reward: rew,
-      coinsLeft: o.coinsLeft !== undefined ? o.coinsLeft : (rew === 'multi_coin' ? 5 : 1)
+      coinsLeft: o.coinsLeft !== undefined ? o.coinsLeft : (rew === 'multi_coin' ? 5 : 1),
+      hidden: !!o.hidden,
+      revealed: !o.hidden
     };
   }
 
@@ -32979,6 +32987,8 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
 
     const questionBlocks = [
       // First friendly coin block
+      // Hidden fire flower (invisible block above the first coin row): bump it from below
+      makeQuestion('l0_hidden_flower', 7.6, 5.0, 'flower', { hidden: true }),
       makeQuestion('l0_q0', 11, 5, 'coin'),
       // ICONIC FIRST POWER-UP: Super Mycelium Mushroom!
       makeQuestion('l0_q1', 16, 5, 'mushroom'),
@@ -33236,6 +33246,8 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     ];
 
     const questionBlocks = [
+      // Hidden fire flower (invisible block above the cavern entrance coins)
+      makeQuestion('l1_hidden_flower', 6.1, 5.0, 'flower', { hidden: true }),
       // Cavern Super Mycelium
       makeQuestion('l1_q0', 9, 5.0, 'mushroom'),
       // Viaduct Span A multi-coin brass cache
@@ -33472,6 +33484,8 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     ];
 
     const questionBlocks = [
+      // Hidden fire flower (invisible block above the foundry entrance coins)
+      makeQuestion('l2_hidden_flower', 6.1, 5.0, 'flower', { hidden: true }),
       // Starter Super Mycelium
       makeQuestion('l2_q0', 11, 5.0, 'mushroom'),
       // Foundry Pier multi-coin vault
@@ -33864,6 +33878,15 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       const q = list[i];
       if (!q) continue;
       if (!_inRangeAABB(q.x, q.x + q.w, camX, halfSpan)) continue;
+      if (q.hidden && !q.revealed) {
+        // Invisible until bumped from below: only a faint warm shimmer gives it away
+        const hx = q.x + q.w * 0.5, hz = q.z || 0;
+        const tw = 0.5 + 0.5 * Math.sin(t * 2.7 + q.x);
+        _resetDrawItem();
+        _drawItem.emissiveBoost = 1.2 + tw * 1.4;
+        _pushPosScale('sphere', 'ember_flower', hx, q.y - 0.22 + 0.05 * Math.sin(t * 1.9), hz, 0.07 + tw * 0.03, 0.07 + tw * 0.03, 0.07 + tw * 0.03);
+        continue;
+      }
 
       const hop = Engine.liftOf(q);
       const cx = q.x + q.w * 0.5;
@@ -35587,7 +35610,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
 
     // Classic Mario smart power-up rule: Mushroom if Standard (0), upgrades to Ember Flower if Super+ (>= 1)!
     let actualType = rewardType;
-    if (rewardType === 'mushroom' || rewardType === 'flower') {
+    if (rewardType === 'mushroom') {
       actualType = State.powerState === 0 ? 'mushroom' : 'flower';
     }
 
@@ -35660,6 +35683,10 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     const cy = q.y + (q.h || 1) * 0.5;
     const cz = q.z || 0;
 
+    if (q.hidden && !q.revealed) {
+      q.revealed = true;
+      Events.emit('block:revealed', { block: q, pos: [cx, cy, cz] });
+    }
     if (q.spent) {
       q.bumpTimer = 0.14;
       q.struckAt=State.levelTime;q.strikeGain=.157;
@@ -36112,7 +36139,14 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     p.throwTime=Math.max(0,(p.throwTime||0)-dt);
     if (SMR.City.aim?.until<State.time) SMR.City.aim=null;
     if (edges && (SMR.City.aim || Input.firePressed || Input.fireHeld&&State.powerState>=2) && p.fireCooldown <= 0 && !p.crouch) {
-      _tryShootPlayerFireball(p);
+      if (State.powerState >= 2) {
+        _tryShootPlayerFireball(p);
+      } else {
+        // Fire locked until Camille touches a fire flower: no shot, gentle feedback (cooldown)
+        SMR.City.aim = null;
+        p.fireCooldown = 0.4;
+        Events.emit('fire:locked', { pos: [p.x + p.w * 0.5, p.y + p.h, p.z || 0] });
+      }
     }
 
     // Save pre-collision upward velocity for accurate brick-break thresholds
@@ -36210,6 +36244,22 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     }
   }
 
+  // No soft-lock: if Camille has no fire power and no flower is left to pick up,
+  // the zone's hidden fire flower block is loaded again (invisible once more).
+  function _rearmHiddenFlower() {
+    const lvl = State.level;
+    if (!lvl || !lvl.questionBlocks || State.powerState >= 2) return;
+    const cols = lvl.collectibles || [];
+    for (let i = 0; i < cols.length; i++) {
+      const c = cols[i];
+      if (c && c.type === 'flower' && !c.collected) return;
+    }
+    for (let i = 0; i < lvl.questionBlocks.length; i++) {
+      const q = lvl.questionBlocks[i];
+      if (q && q.hidden && q.spent) { q.spent = false; q.revealed = false; }
+    }
+  }
+
   function _damagePlayer(knockDir) {
     const p = State.player;
     if (!p || p.dead || p.invulnTimer > 0) return;
@@ -36227,6 +36277,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       Engine.triggerHitstop(0.045);
       _addShake(0.32);
       Events.emit('player:hurt', { pos: pos, powerState: State.powerState });
+      if (State.powerState < 2) _rearmHiddenFlower();
     } else {
       _killPlayer('damage');
     }
@@ -36275,6 +36326,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     const inBossFight = !!(lvl.bossArena && !lvl.bossArena.defeated && lvl.bossArena.active);
     // The beacon gives Super Mycelium on first touch; a rematch at the arena starts with the same help.
     State.powerState = inBossFight ? 1 : 0;
+    _rearmHiddenFlower();
     State.combo = 0;
     State.projectiles.length = 0;
     // Plates that fell in the last life are back, so no gap gets wider after a death
@@ -40414,6 +40466,14 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
 #smr-touch-controls .cc-dpad #smr-t-right{grid-area:right;font-size:calc(var(--pad)*.454)}
 #smr-touch-controls .cc-dpad #smr-t-crouch{border-color:#ffeccc51;background:#0b131b94;font-size:calc(var(--pad)*.221)}
 #smr-touch-controls #smr-t-fire{background:linear-gradient(#bf4b23ed,#89230bee);color:#ffedc8;border-color:#ffb582;box-shadow:0 3px 1px #480e0b9c}
+#smr-touch-controls #smr-t-fire.locked{background:linear-gradient(#3a3f47d9,#23272dd9);color:#aeb6c0;border-color:#8d97a366;box-shadow:none;opacity:.72}
+#smr-touch-controls #smr-t-fire.locked::after{content:'🔒';font-size:.62em;margin-left:.18em;vertical-align:.25em}
+#smr-fire-badge{opacity:.55;filter:grayscale(.85);transition:opacity .25s,filter .25s}
+#smr-fire-badge.on{opacity:.55}
+#smr-fire-badge.active{opacity:1;filter:none;text-shadow:0 0 8px #ff8a2a}
+#smr-fire-badge.active svg{filter:drop-shadow(0 0 5px #ff7a2acc)}
+#smr-fire-badge.active .fb-lock{display:none}
+#smr-fire-badge svg{display:block;width:1.35em;height:1.35em}
 #smr-touch-controls #smr-t-fire.power{color:#fff;border-color:#ffebce;box-shadow:0 0 18px #ff692b99,inset 0 0 7px #ffc871}
 #smr-touch-controls #smr-t-sprint{margin-bottom:calc(var(--pad)*.55)}
 #smr-touch-controls .smr-touch-btn.pressed{background-color:#8d6539!important;filter:brightness(1.48);border-color:#fff4b1}
@@ -40720,6 +40780,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
   // --------------------------------------------------------------------------
   const _seen = { jumped: false, stomped: false, bumped: false, kicked: false, sprung: false, waves: 0, flames: 0, headHit: false, fightTime: 0 };
   const _hintDone = {};
+  let _fireLockHintAt = -1e9, _fireBadgeState = null;
   let _hintNow = null;
   let _hintAge = 0;
   let _hintTick = 0;
@@ -40774,6 +40835,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       const b=State.boss;
       if(_bs('stunned','leap','slam_windup')||_seen.fightTime>16)return '';
       if(C.quenchers?.some(d=>d.eye.on&&Math.abs(d.x-x)<7.2))
+       if(State.powerState<2)return 'Sans fleur de feu, saute sur sa tête quand il est étourdi.';
        return line((State.powerState===2?'Clique sur':'<b>F</b> Tire sur')+' une <b>valve bleue</b> quand il s’approche.','Touche une <b>valve bleue</b> quand il s’approche.');
       return ''
     }
@@ -40793,6 +40855,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
          if(!g.ready&&x>g.a-6.946){
            if(z<-1.67)return 'Monte sur la <b>plaque de laiton</b> pour baisser le pont.';
            if(State.powerState===2)return line('Clique sur le <b>treuil du pont</b> ou fais un saut en course.','Touche le <b>treuil du pont</b> pour ouvrir le chemin arrière.');
+           if(State.powerState<2)return 'Monte sur la <b>plaque de laiton</b> pour baisser le pont.';
            return line('<b>F</b> Baisse le pont &nbsp; <b>W</b> Marche vers l’arrière jusqu’à lui','Touche <b>Tir</b>, puis tiens <b>Loin</b> pour le pont.')
          }
          if(g.ready){
@@ -40810,7 +40873,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     if(x<q.lo+.316&&q===first&&State.levelIndex===0){
        if(r.state==='ready'){
          if(x<4.57){
-            return line('<b>D</b> Va à droite &nbsp; <b>F</b> Tire sur le palan','Tiens <b>→</b> pour avancer. Touche <b>Tir</b> pour allumer le palan.')
+            return State.powerState>=2?line('<b>D</b> Va à droite &nbsp; <b>F</b> Tire sur le palan','Tiens <b>→</b> pour avancer. Touche <b>Tir</b> pour allumer le palan.'):line('<b>D</b> Va à droite. Saute sous la lueur au-dessus des pièces : une fleur de feu y est cachée.','Tiens <b>→</b> pour avancer. Saute sous la lueur au-dessus des pièces pour trouver la fleur de feu cachée.')
          }
          return line('Clique sur la <b>roue ambrée</b> pour faire tomber la caisse.','Touche la <b>roue ambrée</b> derrière les pièces.')
        }
@@ -40820,7 +40883,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
        if(r.state==='ready'&&State.powerState<2&&x<a.cargo+.039){
          if(!seen&&z> -1.61&&x>a.lo+.464)
           return line('<b>W</b> Monte sur la plateforme arrière &nbsp; <b>S</b> Reviens','Tiens <b>Loin</b> pour explorer la plateforme arrière.');
-         return line('<b>F</b> Allume le palan, ou clique sur la caisse suspendue.','Touche la caisse suspendue pour brûler la corde.')
+         return State.powerState>=2?line('<b>F</b> Allume le palan, ou clique sur la caisse suspendue.','Touche la caisse suspendue pour brûler la corde.'):'Pas encore de feu ? Cherche la lueur d’une fleur de feu cachée au début de la zone.'
        }
        if(open&&z> -2.51&&r.time<16.)
           return line('Tiens <b>W</b> pour prendre la fleur sur la plateforme arrière.','Tiens <b>Loin</b> pour atteindre la fleur derrière toi.');
@@ -41292,6 +41355,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
           '<span class="smr-item gold" id="smr-i-coins" title="Pièces">' + tallyIcon + '<small hidden>Pièces</small><b id="smr-coins"></b></span>' +
           '<span class="smr-item" id="smr-i-score"><small>Points</small><b id="smr-score"></b></span>' +
           '<span class="smr-item gold" id="smr-i-power"><b id="smr-power-label"></b></span>' +
+          '<span class="smr-item on" id="smr-fire-badge" role="img" aria-label="Tir verrouillé" title="Tir verrouillé"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="8.2" r="3.1" fill="#ffd36b"/><g fill="#ff7a2a"><ellipse cx="12" cy="3.2" rx="1.7" ry="2.4"/><ellipse cx="12" cy="13.2" rx="1.7" ry="2.4"/><ellipse cx="7" cy="8.2" rx="2.4" ry="1.7"/><ellipse cx="17" cy="8.2" rx="2.4" ry="1.7"/></g><path d="M12 13.5v8" stroke="#6fbf5a" stroke-width="1.8" stroke-linecap="round"/><path class="fb-lock" d="M15.2 17.2v-1.3a2 2 0 0 1 4 0v1.3M14.6 17.2h5.2v3.8h-5.2z" fill="none" stroke="#dfe6ee" stroke-width="1.3"/></svg></span>' +
         '</div>' +
         '<div class="smr-action-pills">' +
           '<button class="smr-icon-btn" id="smr-btn-mute" title="Son">' + SVG_SOUND_ON + '</button>' +
@@ -41694,6 +41758,15 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       _setItem('score', String(State.score || 0).padStart(5,'0'));
       if (_els.tFire) {
         _els.tFire.classList.toggle('power', pState===2);
+        _els.tFire.classList.toggle('locked', pState!==2);
+        _els.tFire.setAttribute('aria-label', pState===2 ? 'Tirer' : 'Tir verrouillé : trouve une fleur de feu cachée');
+      }
+      const badge = _els.fireBadge || (_els.fireBadge = document.getElementById('smr-fire-badge'));
+      if (badge && _fireBadgeState !== (pState===2)) {
+        _fireBadgeState = pState===2;
+        badge.classList.toggle('active', _fireBadgeState);
+        const lab = _fireBadgeState ? 'Fleur de feu : tir actif' : 'Tir verrouillé';
+        badge.setAttribute('aria-label', lab); badge.title = lab;
       }
     }
     _fadeItems(dt, mode === 'paused');
@@ -41873,9 +41946,10 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       if (data.to === 1 && data.from === 0 && !_hintDone.p1) {
         _hintDone.p1 = true;
         _showToast('Tu es plus grande : tu peux briser les briques par en dessous et encaisser un coup de plus.', 4.5);
-      } else if (data.to === 2 && !_hintDone.p2) {
+      } else if (data.to === 2) {
         _hintDone.p2 = true;
-        _showToast(_touch ? 'Fleur de braise ! Tiens <b>Tir</b> pour éliminer les ennemis.' : 'Fleur de braise ! Tiens <b>F</b> pour éliminer les ennemis.', 2.39);
+        _showToast(_touch ? 'Fleur de feu trouvée ! Le bouton <b>Tir</b> est débloqué.' : 'Fleur de feu trouvée ! Appuie sur <b>F</b> pour tirer.', 2.8);
+        try { window.CamilleVoices && window.CamilleVoices.play('fire'); } catch (e) {}
       }
     });
     Events.on('player:extralife', function (data) {
@@ -41906,6 +41980,13 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     Events.on('release:cut', AudioSynth.playBossClang);
     Events.on('boss:slam', function () { _seen.waves++; });
     Events.on('boss:hurt', function (d) { if (d && d.cause === 'stomp') _seen.headHit = true; });
+    Events.on('fire:locked', function () {
+      const now = performance.now();
+      if (now - _fireLockHintAt < 3500) return;
+      _fireLockHintAt = now;
+      AudioSynth.playUiClick();
+      _showToast('Trouve une fleur de feu cachée !', 2.2);
+    });
     Events.on('player:fire', AudioSynth.playFireball);
     Events.on('enemy:stomped', AudioSynth.playEnemyStomped);
     Events.on('enemy:defeated', AudioSynth.playEnemyDefeated);
