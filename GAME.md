@@ -4,15 +4,15 @@
 - **Dépôt** : https://github.com/passcool17/super-camille
 - **État** : Interface en français québécois (fr-CA) par défaut : écran titre, menus, HUD, Labo réalisme, pause, fin de zone, partie terminée, victoire, indices, boutons tactiles, messages d’erreur, balises `<title>`, description, Open Graph (`og:locale` fr_CA) et Twitter Card. Aperçu social `og-image.jpg` (1200×630) régénéré depuis l’écran titre en français. Camille affinée, icône de vies Camille dans le HUD, cheveux adoucis et voix québécoises Claudia inchangés. En attente du test QA mobile et d’un test réel sur Samsung Galaxy S20 FE.
 
-## Fleur de feu cachée (tir verrouillé)
+## Tir verrouillé sans fleur de feu
 - Au début de chaque zone, après un redémarrage de zone et après une mort, Camille **ne peut pas tirer** : `F`, le clic/toucher sur le décor et le bouton `Tir` ne lancent aucun projectile. Un essai affiche « Trouve une fleur de feu cachée ! » (au plus une fois toutes les 3,5 s) avec un petit clic.
-- Chaque zone a un **bloc invisible** au-dessus de la première rangée de pièces, signalé seulement par une petite lueur orangée qui scintille sous le bloc :
-  - Zone 01 Aqueduc : x ≈ 7,6 m, y = 5,0 m (avant le premier palan, vers x ≈ 9).
-  - Zone 02 Viaduc : x ≈ 6,1 m, y = 5,0 m.
-  - Zone 03 Fonderie : x ≈ 6,1 m, y = 5,0 m.
-- Sauter sous la lueur fait apparaître le bloc, qui laisse sortir une fleur de feu. La fleur donne toujours le feu, même si Camille est petite. En la touchant : `Tir` s’allume, le badge fleur du HUD passe en couleur, son de bonus, voix de Camille (« Feu ! ») et message « Fleur de feu trouvée ! ».
-- Un coup reçu avec le feu retire le feu (Camille reste grande). Si plus aucune fleur n’est disponible, le bloc caché de la zone se recharge et redevient invisible, pour éviter tout blocage.
-- Les blocs « ? » à fleur déjà présents (zone 1 : x 50 en hauteur ; zone 2 : x 72 ; zone 3 : x 80) et les fleurs des caisses suspendues donnent aussi le feu.
+- Le décor est celui d’origine : aucun bloc invisible ajouté. Les fleurs de feu déjà présentes dans le jeu débloquent le tir :
+  - Zone 01 Aqueduc : bloc « ? » `l0_q4` (x 50, y 10) sur la terrasse haute de l’aqueduc, qu’on atteint avec le champignon-ressort vers x 43,5.
+  - Zone 02 Viaduc : bloc « ? » `l1_q2` (x 72, y 5,2), juste après la balise de contrôle (x 64,5).
+  - Zone 03 Fonderie : bloc « ? » `l2_q3` (x 80, y 5,2), avant l’arène du boss.
+  - Dans chaque zone, les caisses suspendues des plateformes arrière (palans) cachent aussi une fleur : zone 1 vers x 9,2 et 66,2 ; zone 2 vers x 12,5 et 71,2 ; zone 3 vers x 12,0 et 55,3. Pour les faire tomber, il faut allumer la mèche du palan, donc avoir déjà le feu (ou toucher la caisse, ce qui vise aussi un tir).
+- Une fleur donne toujours le feu, même si Camille est petite. En la touchant : `Tir` s’allume, le badge fleur du HUD passe en couleur, son de bonus, voix de Camille (« Feu ! ») et message « Fleur de feu trouvée ! Le bouton Tir est débloqué. ».
+- Un coup reçu avec le feu retire le feu (Camille reste grande) et reverrouille `Tir` et le badge ; le message de déblocage disparaît tout de suite.
 - Le bouton tactile `Tir` est grisé avec un cadenas quand le tir est verrouillé, orange lumineux quand il est débloqué. Un petit badge fleur dans le HUD en haut indique l’état (grisé + cadenas / couleur).
 
 ## Contrôles
