@@ -1,24 +1,25 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr-CA">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>SUPER CAMILLE: REALISM v6 — The Crown Conduit</title>
-<meta name="description" content="Traversez un aqueduc ensoleillé, affrontez la tempête et renversez le pont de Krag-Bowser avec Camille. Jeu 3D WebGL2 jouable dans le navigateur.">
+<title>Super Camille : Réalisme — Le Conduit de la Couronne</title>
+<meta name="description" content="Traverse un aqueduc ensoleillé, affronte la tempête et renverse le pont de Krag-Bowser avec Camille. Jeu 3D WebGL2 jouable dans le navigateur.">
 <meta name="theme-color" content="#0c1218">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Super Camille · Realism">
-<meta property="og:description" content="Traversez un aqueduc ensoleillé, affrontez la tempête et renversez le pont de Krag-Bowser avec Camille. Jeu 3D WebGL2 jouable dans le navigateur.">
+<meta property="og:locale" content="fr_CA">
+<meta property="og:title" content="Super Camille · Réalisme">
+<meta property="og:description" content="Traverse un aqueduc ensoleillé, affronte la tempête et renverse le pont de Krag-Bowser avec Camille. Jeu 3D WebGL2 jouable dans le navigateur.">
 <meta property="og:url" content="https://passcool17.github.io/super-camille/">
 <meta property="og:image" content="https://passcool17.github.io/super-camille/og-image.jpg">
 <meta property="og:image:secure_url" content="https://passcool17.github.io/super-camille/og-image.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Super Camille · Realism — Camille sur le sentier ensoleillé de l'Aqueduc.">
+<meta property="og:image:alt" content="Super Camille · Réalisme — Camille sur le sentier ensoleillé de l’Aqueduc.">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Super Camille · Realism">
-<meta name="twitter:description" content="Traversez un aqueduc ensoleillé, affrontez la tempête et renversez le pont de Krag-Bowser avec Camille. Jeu 3D WebGL2 jouable dans le navigateur.">
+<meta name="twitter:title" content="Super Camille · Réalisme">
+<meta name="twitter:description" content="Traverse un aqueduc ensoleillé, affronte la tempête et renverse le pont de Krag-Bowser avec Camille. Jeu 3D WebGL2 jouable dans le navigateur.">
 <meta name="twitter:image" content="https://passcool17.github.io/super-camille/og-image.jpg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%22-6%20-10%2060%2060%22%20fill%3D%22%23ffd36d%22%3E%3Crect%20x%3D%22-6%22%20y%3D%22-10%22%20width%3D%2260%22%20height%3D%2260%22%20rx%3D%2214%22%20fill%3D%22%2315191e%22/%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M4%2010l11%208%209-14%209%2014%2011-8-5%2019H9zm20%204-4%207%204%205%204-5z%22/%3E%3Cpath%20d%3D%22M9%2032h30v4H9z%22/%3E%3Ccircle%20cx%3D%223%22%20cy%3D%228%22%20r%3D%222.5%22/%3E%3Ccircle%20cx%3D%2245%22%20cy%3D%228%22%20r%3D%222.5%22/%3E%3Ccircle%20cx%3D%2224%22%20cy%3D%223.5%22%20r%3D%222.5%22/%3E%3C/svg%3E">
 <style>
@@ -58,16 +59,16 @@
 </style>
 </head>
 <body>
-<canvas id="game-canvas" aria-label="Super Camille: Realism. Move with A and D or the arrow keys. Space to jump, Shift to run, P to pause."></canvas>
+<canvas id="game-canvas" aria-label="Super Camille : Réalisme. Déplace-toi avec A et D ou les flèches. Espace pour sauter, Maj pour courir, P pour mettre en pause."></canvas>
 <div id="smr-boot-overlay" role="status" aria-live="polite">
   <svg viewBox="0 0 70 56" class="smr-boot-seal" aria-hidden="true">
     <defs><linearGradient id="cc-crown-lit" x1="0" y1="0" x2=".27" y2="1"><stop stop-color="#ffffed"/><stop offset=".37" stop-color="#ffe4a2"/><stop offset="1" stop-color="#f5a32b"/></linearGradient></defs>
     <g fill="url(#cc-crown-lit)"><path fill-rule="evenodd" d="M8 15l16 11L35 8l11 18 16-11-7 27H15zm27 7-6 8 6 8 6-8z"/><path d="M15 46h40v6H15z"/><circle cx="7" cy="12" r="3.4"/><circle cx="63" cy="12" r="3.4"/><circle cx="35" cy="6" r="3.4"/></g>
   </svg>
-  <div class="smr-boot-title">The Crown Conduit</div>
+  <div class="smr-boot-title">Le Conduit de la Couronne</div>
   <div class="smr-boot-bar"></div>
-  <div id="smr-boot-status">Preparing the aqueduct…</div>
-  <button hidden id="smr-boot-retry" type="button">Reload game</button>
+  <div id="smr-boot-status">Préparation de l’aqueduc…</div>
+  <button hidden id="smr-boot-retry" type="button">Recharger le jeu</button>
 </div>
 <script>
 
@@ -39756,29 +39757,57 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
   // 2. Minimalist Diegetic HUD, Overlays, Realism Lab & Touch Controls
   // ==========================================================================
 
-  const POWER_LABELS = ['', 'Super Mycelium', 'Thermal Ember'];
+  // Textes de l’interface, en français québécois (fr-CA) par défaut. Tutoiement.
+  const I18N = {
+    crown: 'Le Conduit de la Couronne',
+    lab: 'Labo réalisme',
+    labOpen: 'Ouvrir le Labo réalisme',
+    labClose: 'Fermer le Labo réalisme',
+    labCloseShort: 'Fermer le labo',
+    soundOn: 'Son activé',
+    soundOff: 'Son coupé',
+    soundToggle: 'Activer ou couper le son',
+    soundTurnOn: 'Activer le son',
+    soundMute: 'Couper le son',
+    zones: ['Aqueduc', 'Viaduc', 'Fonderie'],
+    chapters: ['Aqueduc ensoleillé', 'Viaduc de calcaire', 'Fonderie d’obsidienne'],
+    storyOpen: [
+      'Suis les pièces jusqu’au premier noyau du conduit.',
+      'Traverse la gorge glissante de pluie pour prendre le deuxième noyau.',
+      'Brise le pont de Krag-Bowser pour libérer le dernier noyau.'
+    ],
+    storyClear: [
+      'Un noyau est récupéré. Le prochain se trouve passé l’orage, de l’autre côté de la gorge.',
+      'Deux noyaux sont récupérés. Le dernier est dans la fonderie, derrière Krag-Bowser.',
+      'Les trois noyaux sont récupérés.'
+    ],
+    zone: 'Zone ',
+    powers: ['', 'Super mycélium', 'Braise thermique'],
+    poses: { Idle: 'Repos', Sprint: 'Course', 'Fire suit': 'Tenue de feu', Jump: 'Saut', Patrol: 'Patrouille', Alert: 'Alerte', Shell: 'Carapace', Spin: 'Tournoiement', Roar: 'Rugissement', Slam: 'Écrasement', Breath: 'Souffle', Hover: 'En vol', Leap: 'Bond', Fall: 'Chute' },
+    weather: { auto: 'Auto', clear: 'Clair', mist: 'Brume', rain: 'Pluie', storm: 'Orage', ash: 'Cendres' },
+    quality: { ultra: 'Ultra', high: 'Élevée', medium: 'Moyenne' },
+    debug: ['0 · Rendu final', '1 · Albédo et mélange', '2 · Normales et POM', '3 · ORM', '4 · Plan de mise au point', '5 · Ombre et humidité'],
+    lens: { follow: 'Suivi', close: 'Proche', wide: 'Large' },
+    afterBattle: ' · après le combat',
+    camera: 'Caméra : ',
+    touchHint: 'Les flèches déplacent. Tiens Cours et glisse vers le haut pour sauter en vitesse.'
+  };
+
+  const POWER_LABELS = I18N.powers;
   const POWER_CLASSES = ['pow-0', 'pow-1', 'pow-2'];
 
   // One line of story as each zone opens, one as it closes
-  const CHAPTER_NAMES = ['Sunlit Aqueduct','Limestone Viaduct','Obsidian Foundry'];
-  const STORY_OPEN = [
-    'Follow the coins to the first Conduit Core.',
-    'Cross the rain-slick gorge to claim the second core.',
-    'Break Krag-Bowser’s bridge to free the last core.'
-  ];
-  const STORY_CLEAR = [
-    'One core is back. The next lies past the storm, over the gorge.',
-    'Two cores are back. The last is down in the foundry, behind Krag-Bowser.',
-    'All three cores are back.'
-  ];
+  const CHAPTER_NAMES = I18N.chapters;
+  const STORY_OPEN = I18N.storyOpen;
+  const STORY_CLEAR = I18N.storyClear;
 
   const DEBUG_VIEWS = [
-    { id: 0, label: '0 · Final Photoreal' },
-    { id: 1, label: '1 · Albedo & Blend' },
-    { id: 2, label: '2 · Normals & POM' },
+    { id: 0, label: I18N.debug[0] },
+    { id: 1, label: I18N.debug[1] },
+    { id: 2, label: I18N.debug[2] },
     { id: 3, label: '3 · ORM' },
-    { id: 4, label: '4 · DoF Focus Plane' },
-    { id: 5, label: '5 · Shadow & Wetness' }
+    { id: 4, label: I18N.debug[4] },
+    { id: 5, label: I18N.debug[5] }
   ];
 
   const WEATHER_OPTIONS = ['auto', 'clear', 'mist', 'rain', 'storm', 'ash'];
@@ -39842,7 +39871,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     </g>
     <g transform="translate(0 3)" fill="url(#cc-sun)">
       <path d="M40 285l102-3-4 6zm520 0-102-3 4 6z"/>
-      <text x="307" y="299" font-size="38" font-weight="900" font-family="Arial Black,Arial,Helvetica,sans-serif" text-anchor="middle" letter-spacing="14">REALISM</text>
+      <text x="307" y="299" font-size="38" font-weight="900" font-family="Arial Black,Arial,Helvetica,sans-serif" text-anchor="middle" letter-spacing="14">RÉALISME</text>
     </g>
   </svg>`;
   const playIcon=`<svg viewBox="0 0 20 22" aria-hidden="true"><path fill="currentColor" d="M3.5.7Q1-.6 1 2.4v17.2q0 3 2.5 1.6L18.4 12.6q2.9-1.6 0-3.2z"/></svg>`;
@@ -39855,26 +39884,26 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
   const crystal=`<svg viewBox="0 0 15 23" width="15" height="23" aria-hidden="true"><path d="M7.5 1 14 10v3l-6.5 9L1 13v-3z" fill="currentColor" fill-opacity=".64" stroke="currentColor" stroke-width="1.2"/><path d="M7.5 1v21L5 10z" fill="#fff" opacity=".46"/><path d="M7.5 1 5 10l-4 3zM5 10l9 3-6.5 9z" fill="currentColor"/></svg>`;
   const launchScreen=`<section id="smr-title-overlay" aria-labelledby="cc-title">
      <header class="cc-nav">
-      <div class="cc-mission">${crest}<span>The Crown Conduit</span></div>
+      <div class="cc-mission">${crest}<span>${I18N.crown}</span></div>
       <div class="cc-tools">
-       <button id="cc-audio" aria-label="Sound on" title="Toggle sound">${SVG_SOUND_ON}</button>
-       <button id="smr-btn-title-lab" aria-label="Open Realism Lab" title="Open Realism Lab">${SVG_LAB} <span>Realism Lab</span><kbd>F2</kbd></button>
+       <button id="cc-audio" aria-label="${I18N.soundOn}" title="${I18N.soundToggle}">${SVG_SOUND_ON}</button>
+       <button id="smr-btn-title-lab" aria-label="${I18N.labOpen}" title="${I18N.labOpen}">${SVG_LAB} <span>${I18N.lab}</span><kbd>F2</kbd></button>
       </div>
      </header>
      <div class="cc-launch">
-      <h1 id="cc-title" aria-label="Super Camille: Realism">${emblem}</h1>
-      <p class="cc-brief">Recover the three Conduit Cores and bring down Krag-Bowser’s bridge.</p>
+      <h1 id="cc-title" aria-label="Super Camille : Réalisme">${emblem}</h1>
+      <p class="cc-brief">Récupère les trois noyaux du conduit et fais tomber le pont de Krag-Bowser.</p>
       <div class="cc-choose">
-       <button id="smr-btn-play">${playIcon}<strong>Start adventure</strong><kbd>${enterIcon}</kbd></button>
-       <nav class="cc-chapters" aria-label="Start from a zone">
-        <div class="cc-divider">Zone select</div>
+       <button id="smr-btn-play">${playIcon}<strong>Commencer l’aventure</strong><kbd>${enterIcon}</kbd></button>
+       <nav class="cc-chapters" aria-label="Commencer à une zone">
+        <div class="cc-divider">Choix de la zone</div>
         <div class="cc-jumps">
-        ${['Aqueduct','Viaduct','Foundry'].map((s,i)=>`<button data-start-zone="${i}" aria-label="Play zone ${i+1}: ${s}"><span>0${i+1}</span>${s}</button>`).join('')}
+        ${I18N.zones.map((s,i)=>`<button data-start-zone="${i}" aria-label="Jouer la zone ${i+1} : ${s}"><span>0${i+1}</span>${s}</button>`).join('')}
         </div>
        </nav>
       </div>
      </div>
-     <footer class="cc-keys"><span><kbd>A</kbd><kbd>D</kbd> Move</span><span><kbd>W</kbd><kbd>S</kbd> Depth</span><span><kbd>Space</kbd> Jump</span><span><kbd>Shift</kbd> Run</span><span><kbd>F</kbd> Fire</span><span><kbd>C</kbd> Camera</span><span><kbd>P</kbd> Pause</span></footer>
+     <footer class="cc-keys"><span><kbd>A</kbd><kbd>D</kbd> Bouger</span><span><kbd>W</kbd><kbd>S</kbd> Profondeur</span><span><kbd>Espace</kbd> Sauter</span><span><kbd>Maj</kbd> Courir</span><span><kbd>F</kbd> Tirer</span><span><kbd>C</kbd> Caméra</span><span><kbd>P</kbd> Pause</span></footer>
     </section>`;
   const ccStyle=`
 /* Crown Conduit • title and chapter launch */
@@ -40485,10 +40514,10 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     <div id="cc-boss-title">
       <div class="cc-wings">${wardenMask}</div>
       ${furnaceTitle()}
-      <div class="cc-warden">Warden of the Foundry</div>
+      <div class="cc-warden">Gardien de la fonderie</div>
     </div>
-    <button id="cc-skip" type="button" aria-label="Skip introduction" title="Skip introduction (Enter)">
-      <kbd>${enterIcon}</kbd> Skip
+    <button id="cc-skip" type="button" aria-label="Passer l’introduction" title="Passer l’introduction (Entrée)">
+      <kbd>${enterIcon}</kbd> Passer
       <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 2 10.5 8 2 14ZM12 2H14V14H12Z"/></svg>
     </button>
   </div>`;
@@ -40713,25 +40742,25 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
 
   // [id, level (-1 any), show when, done when, text, text on touch, longest time on screen]
   const HINTS = [
-    ['core3', 2, function () { return State.boss && State.boss.defeated; }, function () { return State.mode === 'victory'; }, 'The bridge is falling. Grab the last core!', 0, 60],
-    ['open', 2, function () { return _fight() && _bs('stunned'); }, function () { return _seen.headHit; }, 'His spikes are cool. Stomp his head!', 0, 60],
-    ['slam', 2, function () { return _fight() && _bs('slam_windup', 'leap', 'slam'); }, function () { return _seen.waves >= 3; }, 'Run under his leap. Jump the shockwave.', 0, 60],
-    ['flame', 2, function () { return _fight() && _bs('fire_charge', 'breath'); }, function () { return _seen.flames >= 2; }, 'Watch his mouth. Jump over the fire.', 0, 60],
-    ['axe', 2, function () { return _fight() && (State.boss.phase === 3 || _seen.fightTime > 40 || (SMR.Gameplay && SMR.Gameplay.getBossDeaths && SMR.Gameplay.getBossDeaths() > 0)); }, function () { return !State.boss || State.boss.defeated; }, 'There is another way: run under his leap to the brass axe on the far side. It drops the bridge.', 0, 9],
-    ['move', -1, function () { return _px() < 6; }, function () { return _px() > 6.5; }, 'Move right with <b>D</b> or <b>&rarr;</b>', 'Hold <b>&rarr;</b> to move right.', 60],
-    ['jump', -1, function () { return _px() < 24; }, function () { return _seen.jumped; }, '<b>Space</b> to jump. Hold it to jump higher.', '<b>Jump</b>: tap for a hop, hold to go higher.', 60],
-    ['stomp', -1, function () { return _ahead(State.enemies, 8, function (e) { return e.alive && e.type !== 'podoboo'; }); }, function () { return _seen.stomped; }, 'Stomp enemies by landing on their heads.', 0, 9],
-    ['block', -1, function () { return _ahead(State.level.questionBlocks, 4, function (b) { return !b.spent&&b.y>State.player.y+.31; }); }, function () { return _seen.bumped; }, 'Jump into a gold block from below.', 0, 9],
-    ['gap', 0, function () { return _px() > 31.5 && _px() < 35; }, function () { return _px() > 37.5; }, 'A fall costs a life. Hold <b>Shift</b> to run faster and jump further.', 'For distance, hold <b>Run</b> and slide up to jump.', 12],
-    ['spring', 0, function () { return _px() > 38.5 && _px() < 43; }, function () { return _seen.sprung || _px() > 47; }, 'Bounce off the glowing mushroom.', 0, 9],
-    ['shell', -1, function () { return _ahead(State.enemies, 5, function (e) { return e.alive && e.state === 'shell_idle'; }); }, function () { return _seen.kicked; }, 'Touch the shell to kick it. It breaks stone and clears the way.', 0, 9],
-    ['beacon', -1, function () { const c = State.level.checkpoint; return c && !c.activated && c.pos[0] - _px() < 9 && c.pos[0] - _px() > -2; }, function () { return State.level.checkpoint && State.level.checkpoint.activated; }, 'Touch the beacon. If you fall, you restart there.', 0, 12],
-    ['lift', 0, function () { return _px() > 72 && _px() < 76; }, function () { return _px() > 83; }, 'Time your jump onto the moving lift.', 0, 12],
-    ['pole', -1, function () { const g = State.level.goal; return !State.level.bossArena && g && g.pos[0] - _px() < 12; }, function () { return State.mode === 'level_clear'; }, 'Reach the pole to finish. The higher you touch it, the more it scores.', 0, 12],
-    ['wet', 1, function () { return _px() > 6 && _px() < 26; }, function () { return _px() > 30; }, 'Wet stone is slippery. Let go a little early to stop.', 0, 6],
-    ['lava', 2, function () { return _px() > 8 && _px() < 17; }, function () { return _px() > 19.5; }, 'Lava takes a life at one touch. Sparks jump out of it: let one fall back, then go.', 0, 12],
-    ['plate', 2, function () { return _px() > 56 && _px() < 62; }, function () { return _px() > 65; }, 'The next plate drops when you stand on it. Keep moving.', 0, 9],
-    ['flower', 2, function () { return State.powerState < 2 && _px() > 74 && _px() < 83 && _ahead(State.level.questionBlocks, 7, function (b) { return b.reward === 'flower' && !b.spent; }); }, function () { return State.powerState === 2 || _px() > 88; }, 'The gold block here holds an ember flower. Krag-Bowser is close.', 0, 12]
+    ['core3', 2, function () { return State.boss && State.boss.defeated; }, function () { return State.mode === 'victory'; }, 'Le pont s’effondre. Attrape le dernier noyau !', 0, 60],
+    ['open', 2, function () { return _fight() && _bs('stunned'); }, function () { return _seen.headHit; }, 'Ses piquants sont froids. Saute-lui sur la tête !', 0, 60],
+    ['slam', 2, function () { return _fight() && _bs('slam_windup', 'leap', 'slam'); }, function () { return _seen.waves >= 3; }, 'Passe sous lui quand il bondit. Saute par-dessus l’onde de choc.', 0, 60],
+    ['flame', 2, function () { return _fight() && _bs('fire_charge', 'breath'); }, function () { return _seen.flames >= 2; }, 'Surveille sa gueule. Saute par-dessus le feu.', 0, 60],
+    ['axe', 2, function () { return _fight() && (State.boss.phase === 3 || _seen.fightTime > 40 || (SMR.Gameplay && SMR.Gameplay.getBossDeaths && SMR.Gameplay.getBossDeaths() > 0)); }, function () { return !State.boss || State.boss.defeated; }, 'Il y a un autre moyen : passe sous lui quand il bondit, jusqu’à la hache de laiton de l’autre côté. Elle fait tomber le pont.', 0, 9],
+    ['move', -1, function () { return _px() < 6; }, function () { return _px() > 6.5; }, 'Va à droite avec <b>D</b> ou <b>&rarr;</b>', 'Tiens <b>&rarr;</b> pour aller à droite.', 60],
+    ['jump', -1, function () { return _px() < 24; }, function () { return _seen.jumped; }, '<b>Espace</b> pour sauter. Tiens-le pour sauter plus haut.', '<b>Saut</b> : touche pour un petit saut, tiens pour aller plus haut.', 60],
+    ['stomp', -1, function () { return _ahead(State.enemies, 8, function (e) { return e.alive && e.type !== 'podoboo'; }); }, function () { return _seen.stomped; }, 'Écrase les ennemis en leur tombant sur la tête.', 0, 9],
+    ['block', -1, function () { return _ahead(State.level.questionBlocks, 4, function (b) { return !b.spent&&b.y>State.player.y+.31; }); }, function () { return _seen.bumped; }, 'Saute sous un bloc doré pour le frapper.', 0, 9],
+    ['gap', 0, function () { return _px() > 31.5 && _px() < 35; }, function () { return _px() > 37.5; }, 'Une chute coûte une vie. Tiens <b>Maj</b> pour courir plus vite et sauter plus loin.', 'Pour aller loin, tiens <b>Cours</b> et glisse vers le haut pour sauter.', 12],
+    ['spring', 0, function () { return _px() > 38.5 && _px() < 43; }, function () { return _seen.sprung || _px() > 47; }, 'Rebondis sur le champignon lumineux.', 0, 9],
+    ['shell', -1, function () { return _ahead(State.enemies, 5, function (e) { return e.alive && e.state === 'shell_idle'; }); }, function () { return _seen.kicked; }, 'Touche la carapace pour la botter. Elle brise la pierre et dégage le chemin.', 0, 9],
+    ['beacon', -1, function () { const c = State.level.checkpoint; return c && !c.activated && c.pos[0] - _px() < 9 && c.pos[0] - _px() > -2; }, function () { return State.level.checkpoint && State.level.checkpoint.activated; }, 'Touche la balise. Si tu tombes, tu repars de là.', 0, 12],
+    ['lift', 0, function () { return _px() > 72 && _px() < 76; }, function () { return _px() > 83; }, 'Choisis bien ton moment pour sauter sur la plateforme mobile.', 0, 12],
+    ['pole', -1, function () { const g = State.level.goal; return !State.level.bossArena && g && g.pos[0] - _px() < 12; }, function () { return State.mode === 'level_clear'; }, 'Atteins le poteau pour finir. Plus tu le touches haut, plus tu marques de points.', 0, 12],
+    ['wet', 1, function () { return _px() > 6 && _px() < 26; }, function () { return _px() > 30; }, 'La pierre mouillée est glissante. Relâche un peu d’avance pour t’arrêter.', 0, 6],
+    ['lava', 2, function () { return _px() > 8 && _px() < 17; }, function () { return _px() > 19.5; }, 'La lave coûte une vie au moindre contact. Des étincelles en jaillissent : laisse-en une retomber, puis passe.', 0, 12],
+    ['plate', 2, function () { return _px() > 56 && _px() < 62; }, function () { return _px() > 65; }, 'La prochaine plaque tombe quand tu restes dessus. Continue d’avancer.', 0, 9],
+    ['flower', 2, function () { return State.powerState < 2 && _px() > 74 && _px() < 83 && _ahead(State.level.questionBlocks, 7, function (b) { return b.reward === 'flower' && !b.spent; }); }, function () { return State.powerState === 2 || _px() > 88; }, 'Le bloc doré ici cache une fleur de braise. Krag-Bowser est tout près.', 0, 12]
   ];
 
     function fieldNotes(){
@@ -40745,34 +40774,34 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       const b=State.boss;
       if(_bs('stunned','leap','slam_windup')||_seen.fightTime>16)return '';
       if(C.quenchers?.some(d=>d.eye.on&&Math.abs(d.x-x)<7.2))
-       return line((State.powerState===2?'Click':'<b>F</b> Shoot')+' a <b>blue valve</b> when he gets close.','Tap a <b>blue valve</b> when he gets close.');
+       return line((State.powerState===2?'Clique sur':'<b>F</b> Tire sur')+' une <b>valve bleue</b> quand il s’approche.','Touche une <b>valve bleue</b> quand il s’approche.');
       return ''
     }
     if(State.boss?.defeated)return '';
     const m=C.car;
     if(m&&Math.abs(m.mid-x)<1.742&&z< -3.146){
        if(p.onPlatform===m){
-          if(m.phase===3)return line('Hold <b>S</b> and jump to the upper route.','Hold <b>Near</b> and jump to the upper route.');
-          if(m.phase===1||m.phase===2)return 'Wait for the lift to lock at the top.'
+          if(m.phase===3)return line('Tiens <b>S</b> et saute vers le chemin du haut.','Tiens <b>Près</b> et saute vers le chemin du haut.');
+          if(m.phase===1||m.phase===2)return 'Attends que la plateforme se bloque en haut.'
        }
        if(!m.phase&&Math.abs(m.mid-x)<.91)
-          return line('Hold <b>W</b> to ride the freight lift.','Hold <b>Far</b> to ride the freight lift.')
+          return line('Tiens <b>W</b> pour prendre le monte-charge.','Tiens <b>Loin</b> pour prendre le monte-charge.')
     }
     const g=C.lock;
     if(g&&x>=g.lo-.48&&x<g.hi-.34){
        if(x<g.a+.046){
          if(!g.ready&&x>g.a-6.946){
-           if(z<-1.67)return 'Step on the <b>brass plate</b> to lower the bridge.';
-           if(State.powerState===2)return line('Click the <b>bridge winch</b> or take a running jump.','Tap the <b>bridge winch</b> to open the back route.');
-           return line('<b>F</b> Lower the bridge &nbsp; <b>W</b> Walk back to it','Tap <b>Fire</b>, then hold <b>Far</b> for the bridge.')
+           if(z<-1.67)return 'Monte sur la <b>plaque de laiton</b> pour baisser le pont.';
+           if(State.powerState===2)return line('Clique sur le <b>treuil du pont</b> ou fais un saut en course.','Touche le <b>treuil du pont</b> pour ouvrir le chemin arrière.');
+           return line('<b>F</b> Baisse le pont &nbsp; <b>W</b> Marche vers l’arrière jusqu’à lui','Touche <b>Tir</b>, puis tiens <b>Loin</b> pour le pont.')
          }
          if(g.ready){
-           if(z>g.z+.79)return line('Hold <b>W</b> to reach the bridge behind you.','Hold <b>Far</b> to reach the bridge.');
-           if(!g.open)return 'Wait for the lock pins to drop.';
-           if(z<=g.z+.79)return line('Bridge locked. Cross with <b>D</b>.','Bridge locked. Hold <b>→</b> to cross.')
+           if(z>g.z+.79)return line('Tiens <b>W</b> pour atteindre le pont derrière toi.','Tiens <b>Loin</b> pour atteindre le pont.');
+           if(!g.open)return 'Attends que les goupilles du verrou descendent.';
+           if(z<=g.z+.79)return line('Pont déverrouillé. Traverse avec <b>D</b>.','Pont déverrouillé. Tiens <b>→</b> pour traverser.')
          }
        }
-       if(g.open&&z<-1.57&&x>g.b-.23)return line('<b>S</b> Return to the main path','Hold <b>Near</b> to return to the path.')
+       if(g.open&&z<-1.57&&x>g.b-.23)return line('<b>S</b> Reviens au chemin principal','Tiens <b>Près</b> pour revenir au chemin.')
     }
     let a=C.yard(x,.317),first=C.yards[0],q=a||first;
     if(!q?.rig)return '';
@@ -40781,40 +40810,40 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     if(x<q.lo+.316&&q===first&&State.levelIndex===0){
        if(r.state==='ready'){
          if(x<4.57){
-            return line('<b>D</b> Move right &nbsp; <b>F</b> Fire at the hoist','Hold <b>→</b> to move. Tap <b>Fire</b> to light the hoist.')
+            return line('<b>D</b> Va à droite &nbsp; <b>F</b> Tire sur le palan','Tiens <b>→</b> pour avancer. Touche <b>Tir</b> pour allumer le palan.')
          }
-         return line('Click the <b>amber wheel</b> to drop the crate.','Tap the <b>amber wheel</b> behind the coins.')
+         return line('Clique sur la <b>roue ambrée</b> pour faire tomber la caisse.','Touche la <b>roue ambrée</b> derrière les pièces.')
        }
-       return line('<b>D</b> Walk to the wooden deck.','Move right to the wooden deck.')
+       return line('<b>D</b> Marche jusqu’au pont de bois.','Va à droite jusqu’au pont de bois.')
     }
     if(a&&x<=a.hi-.31){
        if(r.state==='ready'&&State.powerState<2&&x<a.cargo+.039){
          if(!seen&&z> -1.61&&x>a.lo+.464)
-          return line('<b>W</b> Walk onto the rear deck &nbsp; <b>S</b> Come back','Hold <b>Far</b> to explore the rear deck.');
-         return line('<b>F</b> Light the hoist, or click the hanging crate.','Tap the hanging crate to burn the rope.')
+          return line('<b>W</b> Monte sur la plateforme arrière &nbsp; <b>S</b> Reviens','Tiens <b>Loin</b> pour explorer la plateforme arrière.');
+         return line('<b>F</b> Allume le palan, ou clique sur la caisse suspendue.','Touche la caisse suspendue pour brûler la corde.')
        }
        if(open&&z> -2.51&&r.time<16.)
-          return line('Hold <b>W</b> to collect the flower on the rear deck.','Hold <b>Far</b> to reach the flower behind you.');
+          return line('Tiens <b>W</b> pour prendre la fleur sur la plateforme arrière.','Tiens <b>Loin</b> pour atteindre la fleur derrière toi.');
        if(z< -1.68){
-         if(open&&r.time<18)return line('Pick up the flower. Use <b>S</b> to return.','Pick up the flower, then hold <b>Near</b>.');
-         return line('<b>S</b> Return to the main path','Hold <b>Near</b> to get back to the path.')
+         if(open&&r.time<18)return line('Ramasse la fleur. Utilise <b>S</b> pour revenir.','Ramasse la fleur, puis tiens <b>Près</b>.');
+         return line('<b>S</b> Reviens au chemin principal','Tiens <b>Près</b> pour revenir au chemin.')
        }
     }
     if(State.levelIndex===0&&x>20.2&&x<25.61&&p.grounded)
-      return line('Running? Hold <b>↓</b> and press <b>Space</b> for a long jump.','Slide <b>Run</b> down to vault, up to jump.');
+      return line('Tu cours ? Tiens <b>↓</b> et appuie sur <b>Espace</b> pour un saut long.','Glisse <b>Cours</b> vers le bas pour bondir, vers le haut pour sauter.');
     return ''
   }
   function moveList(){
     let actions=_touch?[
-      ['← →','Move'],['Far / Near','Depth'],['Jump','Tap or hold'],['Duck + Jump','Backflip'],
-      ['Run ↑','Running jump'],['Run ↓','Long jump'],['Fire','Light a fuse'],['Tap scenery','Aim a shot']
+      ['← →','Bouger'],['Loin / Près','Profondeur'],['Saut','Touche ou tiens'],['Baisse + Saut','Salto arrière'],
+      ['Cours ↑','Saut en course'],['Cours ↓','Saut long'],['Tir','Allumer une mèche'],['Décor','Viser un tir']
     ]:[
-      ['A D','Move'],['W S','Depth'],['Space','Hop or hold'],['Shift','Sprint'],
-      ['↓ Space','Backflip'],['Run ↓ Space','Long jump'],['F','Fire'],['Click','Aim a shot']
+      ['A D','Bouger'],['W S','Profondeur'],['Espace','Petit saut ou tiens'],['Maj','Course'],
+      ['↓ Espace','Salto arrière'],['Cours ↓ Espace','Saut long'],['F','Tirer'],['Clic','Viser un tir']
     ];
     const keys=([k,d])=>'<div><span>'+k.split(' ').map(key=>'<kbd>'+key+'</kbd>').join('')+'</span>'+d+'</div>';
     return '<div class="cc-bindings">'+actions.map(keys).join('')+'</div><p class="cc-cue">'+
-       (_touch?'Drag to look. Tap Duck in midair to stomp. Chain three running jumps for a flip.':'Right-drag to look. Press ↓ in midair to stomp. Chain three running jumps for a flip.')+'</p>'
+       (_touch?'Glisse pour regarder. Touche Baisse en l’air pour écraser. Enchaîne trois sauts en course pour un salto.':'Glisse avec le clic droit pour regarder. Appuie sur ↓ en l’air pour écraser. Enchaîne trois sauts en course pour un salto.')+'</p>'
   }
 
 
@@ -40890,7 +40919,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     _touch = true;
     _els.root.classList.add('smr-touch');
     const keys = _els.root.querySelector('.smr-controls-hint');
-    if (keys) keys.textContent = 'Arrows move. Hold Run and slide up to jump at speed.';
+    if (keys) keys.textContent = I18N.touchHint;
   }
 
   function _emitSetting(key, value) {
@@ -40914,8 +40943,8 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     _liftHands();Input.clearAll();
     const titleLab=global.document.getElementById('smr-btn-title-lab');
     if(titleLab){
-      titleLab.querySelector('span').textContent=_labOpen?'Close Lab':'Realism Lab';
-      titleLab.title=_labOpen?'Close Realism Lab':'Open Realism Lab';
+      titleLab.querySelector('span').textContent=_labOpen?I18N.labCloseShort:I18N.lab;
+      titleLab.title=_labOpen?I18N.labClose:I18N.labOpen;
       titleLab.setAttribute('aria-label',titleLab.title);
       titleLab.setAttribute('aria-expanded',String(_labOpen))
     }
@@ -40947,12 +40976,12 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     const muted = !!(State && State.settings && State.settings.audioMuted);
     if(_els.audioTitle){
       _els.audioTitle.innerHTML=muted?SVG_SOUND_OFF:SVG_SOUND_ON;
-      _els.audioTitle.setAttribute('aria-label',muted?'Turn sound on':'Mute sound');
+      _els.audioTitle.setAttribute('aria-label',muted?I18N.soundTurnOn:I18N.soundMute);
       _els.audioTitle.setAttribute('aria-pressed',muted?'true':'false')
     }
     if (_els.btnMute) {
       _els.btnMute.innerHTML = muted ? SVG_SOUND_OFF : SVG_SOUND_ON;
-      _els.btnMute.setAttribute('aria-label', muted ? 'Sound is off' : 'Sound is on');
+      _els.btnMute.setAttribute('aria-label', muted ? I18N.soundOff : I18N.soundOn);
     }
   }
 
@@ -40967,7 +40996,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       b.setAttribute('aria-pressed',String(Number(b.dataset.cast)===g.index))
     });
     const actions=_els.labDrawer.querySelector('#cc-poses');
-    actions.innerHTML=g.actions[g.index].map((name,i)=>'<button class="smr-chip'+(g.loop===i?' active':'')+'" data-loop="'+i+'" aria-pressed="'+(g.loop===i)+'">'+name+'</button>').join('');
+    actions.innerHTML=g.actions[g.index].map((name,i)=>'<button class="smr-chip'+(g.loop===i?' active':'')+'" data-loop="'+i+'" aria-pressed="'+(g.loop===i)+'">'+(I18N.poses[name]||name)+'</button>').join('');
   }
   function _wireStudy(){
     const g=SMR.Study;
@@ -41074,63 +41103,63 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     const coins = State.coins || 0;
     const score = State.score || 0;
     const timeStr = _formatTime(State.campaignTime||State.levelTime||0);
-    const lvlName = (State.level && State.level.name) || ('Zone ' + ((State.levelIndex || 0) + 1));
+    const lvlName = (State.level && State.level.name) || (I18N.zone + ((State.levelIndex || 0) + 1));
     const nextIdx = (State.levelIndex || 0) + 1;
     const hasNext = nextIdx < (State.levelCount || 3);
 
     const statsGrid =
       '<div class="smr-modal-grid">' +
-        '<div class="smr-mg-item"><span class="smr-mg-k">Cores</span><span class="smr-mg-v">' + cores + ' / 3</span></div>' +
-        '<div class="smr-mg-item"><span class="smr-mg-k">Coins</span><span class="smr-mg-v">' + coins + '</span></div>' +
-        '<div class="smr-mg-item"><span class="smr-mg-k">Score</span><span class="smr-mg-v">' + score + '</span></div>' +
-        '<div class="smr-mg-item"><span class="smr-mg-k">Time</span><span class="smr-mg-v">' + timeStr + '</span></div>' +
+        '<div class="smr-mg-item"><span class="smr-mg-k">Noyaux</span><span class="smr-mg-v">' + cores + ' / 3</span></div>' +
+        '<div class="smr-mg-item"><span class="smr-mg-k">Pièces</span><span class="smr-mg-v">' + coins + '</span></div>' +
+        '<div class="smr-mg-item"><span class="smr-mg-k">Points</span><span class="smr-mg-v">' + score + '</span></div>' +
+        '<div class="smr-mg-item"><span class="smr-mg-k">Temps</span><span class="smr-mg-v">' + timeStr + '</span></div>' +
       '</div>';
 
     let html = '';
     if (mode === 'paused') {
       html =
-        '<div class="smr-modal-tag">Paused</div>' +
+        '<div class="smr-modal-tag">En pause</div>' +
         '<h2 class="smr-modal-title">' + CHAPTER_NAMES[State.levelIndex] + '</h2>' +
         '<p class="smr-modal-sub">' + STORY_OPEN[State.levelIndex || 0] + '</p>' +
         statsGrid + moveList() +
         '<div class="smr-modal-actions">' +
-          '<button class="smr-btn-primary" data-act="resume">Resume</button>' +
-          '<button class="smr-btn-secondary" data-act="restart">Restart Zone</button>' +
-          '<button class="smr-btn-secondary" data-act="lab">Realism Lab (F2)</button>' +
-          '<button class="smr-btn-secondary" data-act="title">Title Screen</button>' +
+          '<button class="smr-btn-primary" data-act="resume">Reprendre</button>' +
+          '<button class="smr-btn-secondary" data-act="restart">Recommencer la zone</button>' +
+          '<button class="smr-btn-secondary" data-act="lab">Labo réalisme (F2)</button>' +
+          '<button class="smr-btn-secondary" data-act="title">Écran titre</button>' +
         '</div>';
     } else if (mode === 'level_clear') {
       html =
-        '<div class="smr-modal-tag gold">' + CHAPTER_NAMES[State.levelIndex] + ' cleared</div>' +
-        '<h2 class="smr-modal-title">Core ' + Math.max(1, cores) + ' of 3</h2>' +
+        '<div class="smr-modal-tag gold">' + CHAPTER_NAMES[State.levelIndex] + ' · terminée</div>' +
+        '<h2 class="smr-modal-title">Noyau ' + Math.max(1, cores) + ' sur 3</h2>' +
         '<p class="smr-modal-sub">' + (STORY_CLEAR[State.levelIndex || 0]) + '</p>' +
         statsGrid +
         '<div class="smr-modal-actions">' +
           (hasNext
-            ? '<button class="smr-btn-primary" data-act="next">Next: ' + CHAPTER_NAMES[nextIdx] + '</button>'
-            : '<button class="smr-btn-primary" data-act="victory">View Victory</button>') +
-          '<button class="smr-btn-secondary" data-act="restart">Replay Zone</button>' +
+            ? '<button class="smr-btn-primary" data-act="next">Suivant : ' + CHAPTER_NAMES[nextIdx] + '</button>'
+            : '<button class="smr-btn-primary" data-act="victory">Voir la victoire</button>') +
+          '<button class="smr-btn-secondary" data-act="restart">Rejouer la zone</button>' +
         '</div>';
     } else if (mode === 'gameover') {
       html =
-        '<div class="smr-modal-tag red">No lives left</div>' +
-        '<h2 class="smr-modal-title">Mission failed</h2>' +
-        '<p class="smr-modal-sub">The cores are still out there. Start this zone again with five lives.</p>' +
+        '<div class="smr-modal-tag red">Plus de vies</div>' +
+        '<h2 class="smr-modal-title">Mission échouée</h2>' +
+        '<p class="smr-modal-sub">Les noyaux sont encore là-bas. Recommence cette zone avec cinq vies.</p>' +
         statsGrid +
         '<div class="smr-modal-actions">' +
-          '<button class="smr-btn-primary" data-act="retry_full">Retry Zone</button>' +
-          '<button class="smr-btn-secondary" data-act="title">Title Screen</button>' +
+          '<button class="smr-btn-primary" data-act="retry_full">Réessayer la zone</button>' +
+          '<button class="smr-btn-secondary" data-act="title">Écran titre</button>' +
         '</div>';
     } else if (mode === 'victory') {
       html =
-        '<div class="smr-modal-tag gold">Mission complete</div>' +
-        '<h2 class="smr-modal-title">The Crown Conduit Restored</h2>' +
-        '<p class="smr-modal-sub">The bridge fell. All three cores are home, and the aqueduct flows again.</p>' +
+        '<div class="smr-modal-tag gold">Mission accomplie</div>' +
+        '<h2 class="smr-modal-title">Le Conduit de la Couronne est rétabli</h2>' +
+        '<p class="smr-modal-sub">Le pont est tombé. Les trois noyaux sont revenus, et l’aqueduc coule de nouveau.</p>' +
         statsGrid +
         '<div class="smr-modal-actions">' +
-          '<button class="smr-btn-primary" data-act="play_again">Play Again</button>' +
-          '<button class="smr-btn-secondary" data-act="warp_boss">Replay Boss Arena</button>' +
-          '<button class="smr-btn-secondary" data-act="title">Title Showcase</button>' +
+          '<button class="smr-btn-primary" data-act="play_again">Rejouer</button>' +
+          '<button class="smr-btn-secondary" data-act="warp_boss">Rejouer l’arène du boss</button>' +
+          '<button class="smr-btn-secondary" data-act="title">Écran titre</button>' +
         '</div>';
     }
 
@@ -41241,7 +41270,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     root.id = 'smr-hud-root';
 
     const weatherChips = WEATHER_OPTIONS.map(function (w) {
-      const label = w.charAt(0).toUpperCase() + w.slice(1);
+      const label = I18N.weather[w] || w;
       return '<button class="smr-chip" data-weather="' + w + '" data-val="' + w + '">' + label + '</button>';
     }).join('');
 
@@ -41250,7 +41279,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     }).join('');
 
     const qualityChips = QUALITY_OPTIONS.map(function (q) {
-      const label = q.charAt(0).toUpperCase() + q.slice(1);
+      const label = I18N.quality[q] || q;
       return '<button class="smr-chip" data-quality="' + q + '" data-val="' + q + '">' + label + '</button>';
     }).join('');
 
@@ -41258,15 +41287,15 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       /* 1. Top In-Game HUD */
       '<div id="smr-top-hud" class="smr-hidden">' +
         '<div class="smr-status" id="smr-status">' +
-          '<span class="smr-item" id="smr-i-cores" title="Conduit Cores"><span class="smr-core-gem">' + crystal + '</span><span class="smr-core-gem">' + crystal + '</span><span class="smr-core-gem">' + crystal + '</span><small hidden id="smr-cores"></small></span>' +
-          '<span class="smr-item" id="smr-i-lives" title="Lives">' + lifeIcon + '<small hidden>Lives</small><b id="smr-lives"></b></span>' +
-          '<span class="smr-item gold" id="smr-i-coins" title="Coins">' + tallyIcon + '<small hidden>Coins</small><b id="smr-coins"></b></span>' +
-          '<span class="smr-item" id="smr-i-score"><small>Score</small><b id="smr-score"></b></span>' +
+          '<span class="smr-item" id="smr-i-cores" title="Noyaux du conduit"><span class="smr-core-gem">' + crystal + '</span><span class="smr-core-gem">' + crystal + '</span><span class="smr-core-gem">' + crystal + '</span><small hidden id="smr-cores"></small></span>' +
+          '<span class="smr-item" id="smr-i-lives" title="Vies">' + lifeIcon + '<small hidden>Vies</small><b id="smr-lives"></b></span>' +
+          '<span class="smr-item gold" id="smr-i-coins" title="Pièces">' + tallyIcon + '<small hidden>Pièces</small><b id="smr-coins"></b></span>' +
+          '<span class="smr-item" id="smr-i-score"><small>Points</small><b id="smr-score"></b></span>' +
           '<span class="smr-item gold" id="smr-i-power"><b id="smr-power-label"></b></span>' +
         '</div>' +
         '<div class="smr-action-pills">' +
-          '<button class="smr-icon-btn" id="smr-btn-mute" title="Sound">' + SVG_SOUND_ON + '</button>' +
-          '<button class="smr-icon-btn" id="smr-btn-lab" title="Realism Lab (F2)" aria-label="Realism Lab">' + SVG_LAB + '</button>' +
+          '<button class="smr-icon-btn" id="smr-btn-mute" title="Son">' + SVG_SOUND_ON + '</button>' +
+          '<button class="smr-icon-btn" id="smr-btn-lab" title="Labo réalisme (F2)" aria-label="Labo réalisme">' + SVG_LAB + '</button>' +
           '<button class="smr-icon-btn" id="smr-btn-pause" title="Pause (P)" aria-label="Pause">' + SVG_PAUSE + '</button>' +
         '</div>' +
       '</div>' +
@@ -41297,66 +41326,66 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       '</div>' +
 
       /* 6. Live Realism Lab / Showcase Inspector Drawer (hidden by default) */
-      '<aside id="smr-lab-drawer" class="smr-glass smr-hidden" aria-label="Realism Lab">' +
+      '<aside id="smr-lab-drawer" class="smr-glass smr-hidden" aria-label="Labo réalisme">' +
         '<div class="smr-lab-head">' +
-          '<span class="smr-lab-title">Realism Lab <small class="cc-lab-version">V6</small></span>' +
-          '<button class="smr-lab-close" id="smr-lab-close" aria-label="Close Realism Lab" title="Close (Esc)">&times;</button>' +
+          '<span class="smr-lab-title">Labo réalisme <small class="cc-lab-version">V6</small></span>' +
+          '<button class="smr-lab-close" id="smr-lab-close" aria-label="Fermer le Labo réalisme" title="Fermer (Échap)">&times;</button>' +
         '</div>' +
 
         '<div class="smr-lab-sec cc-character">' +
-          '<div class="smr-lab-lbl"><span>Character</span><small>Drag to rotate</small></div>' +
-          '<div class="smr-seg-grid two"><button class="smr-chip" data-cast="0">Camille</button><button class="smr-chip" data-cast="1">Goomba</button><button class="smr-chip" data-cast="2">Koopa</button><button class="smr-chip" data-cast="3">Krag-Bowser</button><button class="smr-chip" data-cast="4">Magma Spark</button></div>' +
-          '<div class="smr-lab-lbl cc-pose-label">Animation<small id="cc-tempo"><button type="button" data-tempo="0">Hold</button><button type="button" data-tempo=".25">¼×</button><button type="button" data-tempo=".5">½×</button><button type="button" data-tempo="1">1×</button></small></div><div id="cc-poses"></div>' +
+          '<div class="smr-lab-lbl"><span>Personnage</span><small>Glisse pour tourner</small></div>' +
+          '<div class="smr-seg-grid two"><button class="smr-chip" data-cast="0">Camille</button><button class="smr-chip" data-cast="1">Goomba</button><button class="smr-chip" data-cast="2">Koopa</button><button class="smr-chip" data-cast="3">Krag-Bowser</button><button class="smr-chip" data-cast="4">Étincelle de magma</button></div>' +
+          '<div class="smr-lab-lbl cc-pose-label">Animation<small id="cc-tempo"><button type="button" data-tempo="0">Figer</button><button type="button" data-tempo=".25">¼×</button><button type="button" data-tempo=".5">½×</button><button type="button" data-tempo="1">1×</button></small></div><div id="cc-poses"></div>' +
         '</div>' +
         '<div class="smr-lab-sec">' +
-          '<div class="smr-lab-lbl"><span>Weather</span></div>' +
+          '<div class="smr-lab-lbl"><span>Météo</span></div>' +
           '<div class="smr-seg-grid">' + weatherChips + '</div>' +
         '</div>' +
 
         '<div class="smr-lab-sec">' +
-          '<div class="smr-lab-lbl"><span>Gameplay camera</span><span class="cc-lens-shortcut">C · Cycle</span></div>' +
-          '<div class="smr-seg-grid"><button class="smr-chip" data-lens="close">Close</button><button class="smr-chip" data-lens="follow">Follow</button><button class="smr-chip" data-lens="wide">Wide</button></div>' +
+          '<div class="smr-lab-lbl"><span>Caméra de jeu</span><span class="cc-lens-shortcut">C · Changer</span></div>' +
+          '<div class="smr-seg-grid"><button class="smr-chip" data-lens="close">Proche</button><button class="smr-chip" data-lens="follow">Suivi</button><button class="smr-chip" data-lens="wide">Large</button></div>' +
         '</div>' +
         '<div class="smr-lab-sec">' +
-          '<div class="smr-lab-lbl"><span>Optical &amp; Surface Realism</span></div>' +
-          '<div class="smr-toggle-row"><span>Bokeh Depth of Field</span><button class="smr-switch on" id="smr-sw-dof" type="button"></button></div>' +
-          '<div class="smr-lab-lbl"><span>DoF Aperture</span><span id="smr-val-aperture">1.00</span></div>' +
-          '<input class="smr-range" id="smr-rng-aperture" aria-label="Depth of field aperture" type="range" min="0" max="2" step="0.05" value="1.0">' +
-          '<div class="smr-toggle-row" style="margin-top:8px;"><span>Steep Parallax Occlusion (POM)</span><button class="smr-switch on" id="smr-sw-pom" type="button"></button></div>' +
-          '<div class="smr-toggle-row"><span>Subsurface Scattering (SSS)</span><button class="smr-switch on" id="smr-sw-sss" type="button"></button></div>' +
-          '<div class="smr-toggle-row"><span>Steady camera</span><button class="smr-switch" id="smr-sw-stable" type="button"></button></div>' +
+          '<div class="smr-lab-lbl"><span>Réalisme optique et des surfaces</span></div>' +
+          '<div class="smr-toggle-row"><span>Flou de profondeur (bokeh)</span><button class="smr-switch on" id="smr-sw-dof" type="button"></button></div>' +
+          '<div class="smr-lab-lbl"><span>Ouverture du flou</span><span id="smr-val-aperture">1.00</span></div>' +
+          '<input class="smr-range" id="smr-rng-aperture" aria-label="Ouverture du flou de profondeur" type="range" min="0" max="2" step="0.05" value="1.0">' +
+          '<div class="smr-toggle-row" style="margin-top:8px;"><span>Parallaxe accentuée (POM)</span><button class="smr-switch on" id="smr-sw-pom" type="button"></button></div>' +
+          '<div class="smr-toggle-row"><span>Diffusion sous la surface (SSS)</span><button class="smr-switch on" id="smr-sw-sss" type="button"></button></div>' +
+          '<div class="smr-toggle-row"><span>Caméra stable</span><button class="smr-switch" id="smr-sw-stable" type="button"></button></div>' +
         '</div>' +
 
         '<div class="smr-lab-sec">' +
-          '<div class="smr-lab-lbl"><span>Shader Inspector View</span></div>' +
+          '<div class="smr-lab-lbl"><span>Inspection des shaders</span></div>' +
           '<div class="smr-seg-grid two">' + debugChips + '</div>' +
         '</div>' +
 
         '<div class="smr-lab-sec">' +
-          '<div class="smr-lab-lbl"><span>Quality Preset</span></div>' +
+          '<div class="smr-lab-lbl"><span>Qualité</span></div>' +
           '<div class="smr-seg-grid">' + qualityChips + '</div>' +
         '</div>' +
 
         '<div class="smr-lab-sec">' +
-          '<div class="smr-lab-lbl"><span>Jump to scene</span></div>' +
+          '<div class="smr-lab-lbl"><span>Aller à une scène</span></div>' +
           '<div class="smr-seg-grid two">' +
-            '<button class="smr-chip" data-warp="0">Level 1 · Aqueduct</button>' +
-            '<button class="smr-chip" data-warp="1">Level 2 · Viaduct</button>' +
-            '<button class="smr-chip" data-warp="2">Level 3 · Foundry</button>' +
-            '<button class="smr-chip accent" id="smr-warp-boss">Boss Arena</button>' +
+            '<button class="smr-chip" data-warp="0">Zone 1 · Aqueduc</button>' +
+            '<button class="smr-chip" data-warp="1">Zone 2 · Viaduc</button>' +
+            '<button class="smr-chip" data-warp="2">Zone 3 · Fonderie</button>' +
+            '<button class="smr-chip accent" id="smr-warp-boss">Arène du boss</button>' +
           '</div>' +
-          '<button class="smr-chip accent" id="smr-btn-fracture" style="width:100%; margin-top:6px;">Breakable masonry demo</button>' +
+          '<button class="smr-chip accent" id="smr-btn-fracture" style="width:100%; margin-top:6px;">Démo de maçonnerie cassable</button>' +
         '</div>' +
 
         '<div class="smr-lab-sec">' +
-          '<div class="smr-lab-lbl"><span>Live WebGL2 Telemetry</span></div>' +
+          '<div class="smr-lab-lbl"><span>Mesures WebGL2 en direct</span></div>' +
           '<div class="smr-telemetry">' +
             '<div class="smr-tel-cell"><span class="smr-tel-k">FPS</span><span class="smr-tel-v" id="smr-tel-fps">60</span></div>' +
-            '<div class="smr-tel-cell"><span class="smr-tel-k">Frame</span><span class="smr-tel-v" id="smr-tel-ms">16.6ms</span></div>' +
-            '<div class="smr-tel-cell"><span class="smr-tel-k">Draws</span><span class="smr-tel-v" id="smr-tel-draws">0</span></div>' +
-            '<div class="smr-tel-cell"><span class="smr-tel-k">Tris</span><span class="smr-tel-v" id="smr-tel-tris">0</span></div>' +
+            '<div class="smr-tel-cell"><span class="smr-tel-k">Image</span><span class="smr-tel-v" id="smr-tel-ms">16.6ms</span></div>' +
+            '<div class="smr-tel-cell"><span class="smr-tel-k">Appels</span><span class="smr-tel-v" id="smr-tel-draws">0</span></div>' +
+            '<div class="smr-tel-cell"><span class="smr-tel-k">Tri.</span><span class="smr-tel-v" id="smr-tel-tris">0</span></div>' +
             '<div class="smr-tel-cell"><span class="smr-tel-k">RBD</span><span class="smr-tel-v" id="smr-tel-rbd">0</span></div>' +
-            '<div class="smr-tel-cell"><span class="smr-tel-k">Particles</span><span class="smr-tel-v" id="smr-tel-parts">0</span></div>' +
+            '<div class="smr-tel-cell"><span class="smr-tel-k">Particules</span><span class="smr-tel-v" id="smr-tel-parts">0</span></div>' +
           '</div>' +
         '</div>' +
       '</aside>' +
@@ -41364,16 +41393,16 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       /* 7. Auto-Detected Touch Controls (coarse pointers only) */
       '<div id="smr-touch-controls">' +
         '<div class="smr-touch-pad cc-dpad">' +
-          '<button class="smr-touch-btn" id="smr-t-far" type="button" aria-label="Walk farther back">Far</button>' +
-          '<button class="smr-touch-btn" id="smr-t-left" type="button" aria-label="Move left">&larr;</button>' +
-          '<button class="smr-touch-btn" id="smr-t-crouch" type="button">Duck</button>' +
-          '<button class="smr-touch-btn" id="smr-t-right" type="button" aria-label="Move right">&rarr;</button>' +
-          '<button class="smr-touch-btn" id="smr-t-near" type="button" aria-label="Walk toward the camera">Near</button>' +
+          '<button class="smr-touch-btn" id="smr-t-far" type="button" aria-label="Marcher vers l’arrière">Loin</button>' +
+          '<button class="smr-touch-btn" id="smr-t-left" type="button" aria-label="Aller à gauche">&larr;</button>' +
+          '<button class="smr-touch-btn" id="smr-t-crouch" type="button" aria-label="Se baisser">Baisse</button>' +
+          '<button class="smr-touch-btn" id="smr-t-right" type="button" aria-label="Aller à droite">&rarr;</button>' +
+          '<button class="smr-touch-btn" id="smr-t-near" type="button" aria-label="Marcher vers la caméra">Près</button>' +
         '</div>' +
         '<div class="smr-touch-pad">' +
-          '<button class="smr-touch-btn" id="smr-t-sprint" type="button">Run</button>' +
-          '<button class="smr-touch-btn" id="smr-t-fire" type="button">Fire</button>' +
-          '<button class="smr-touch-btn jump" id="smr-t-jump" type="button">Jump</button>' +
+          '<button class="smr-touch-btn" id="smr-t-sprint" type="button" aria-label="Courir">Cours</button>' +
+          '<button class="smr-touch-btn" id="smr-t-fire" type="button" aria-label="Tirer">Tir</button>' +
+          '<button class="smr-touch-btn jump" id="smr-t-jump" type="button" aria-label="Sauter">Saut</button>' +
         '</div>' +
       '</div>';
 
@@ -41587,7 +41616,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
           global.SMR_TEST.teleport(14.33,2.02,0);
           global.SMR_TEST.setPower(1);
           State.enemies=State.enemies.filter(e=>e.x>23);
-          _showToast('Jump into a brick from below to shatter it.', 3.0);
+          _showToast('Saute sous une brique pour la briser.', 3.0);
           const demo=State.level;
           global.setTimeout(()=>{
             if(State.level===demo && State.mode==='playing' && Math.abs(State.player.x-14.33)<.44)global.SMR_TEST.triggerFractureTest()
@@ -41656,7 +41685,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       if (_coresShown !== cores) {
         _coresShown = cores;
         for (let i = 0; i < _els.coreGems.length; i++) _els.coreGems[i].classList.toggle('active', i < cores);
-        _setItem('cores', cores + ' of 3', 6);
+        _setItem('cores', cores + ' sur 3', 6);
       }
       const pState = Math.max(0, Math.min(2, State.powerState || 0));
       _setItem('power', POWER_LABELS[pState], 4);
@@ -41710,7 +41739,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       _els.bossFill.style.width = hpPct.toFixed(1) + '%';
       _els.bossTrail.style.width = _bossTrailPct.toFixed(1) + '%';
 
-      const calls={stunned:'Stomp now',fire_charge:'Fire incoming',breath:'Fire breath',slam_windup:'Slam incoming',leap:'Get under him',slam:'Jump!',hurt:'Hit!'};
+      const calls={stunned:'Saute dessus',fire_charge:'Feu en approche',breath:'Souffle de feu',slam_windup:'Écrasement',leap:'Passe sous lui',slam:'Saute !',hurt:'Touché !'};
       const phaseRoman=calls[boss.state] || ('Phase '+(['I','II','III'][boss.phase-1]||'I'));
       if (_els.bossPhase.textContent !== phaseRoman) _els.bossPhase.textContent = phaseRoman;
     }
@@ -41759,8 +41788,8 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
         const next=({follow:'close',close:'wide',wide:'follow'})[State.settings.framing]||'follow';
         _emitSetting('framing',next);
         AudioSynth.playUiClick();
-        if(!_labOpen)_showToast('Camera: '+({follow:'Follow',close:'Close',wide:'Wide'})[next]+
-          (State.boss?.active?' · after the battle':''),1.38);
+        if(!_labOpen)_showToast(I18N.camera+I18N.lens[next]+
+          (State.boss?.active?I18N.afterBattle:''),1.38);
         return;
       }
       if(e.code==='Escape' && _labOpen){
@@ -41835,7 +41864,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       AudioSynth.playCoinCollected(data);
       if (data && data.type === 'core') {
         const count = Math.min(3, State.conduitCores || 1);
-        _showToast('Core ' + count + ' of 3 recovered', 3.5);
+        _showToast('Noyau ' + count + ' sur 3 récupéré', 3.5);
       }
     });
     Events.on('player:power', function (data) {
@@ -41843,15 +41872,15 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       AudioSynth.playPowerUp(data);
       if (data.to === 1 && data.from === 0 && !_hintDone.p1) {
         _hintDone.p1 = true;
-        _showToast('You are bigger: you can break bricks from below and take one extra hit.', 4.5);
+        _showToast('Tu es plus grande : tu peux briser les briques par en dessous et encaisser un coup de plus.', 4.5);
       } else if (data.to === 2 && !_hintDone.p2) {
         _hintDone.p2 = true;
-        _showToast(_touch ? 'Ember Flower! Hold <b>Fire</b> to take out enemies.' : 'Ember Flower! Hold <b>F</b> to take out enemies.', 2.39);
+        _showToast(_touch ? 'Fleur de braise ! Tiens <b>Tir</b> pour éliminer les ennemis.' : 'Fleur de braise ! Tiens <b>F</b> pour éliminer les ennemis.', 2.39);
       }
     });
     Events.on('player:extralife', function (data) {
       AudioSynth.playExtraLife(data);
-      _showToast('One more life', 2.5);
+      _showToast('Une vie de plus', 2.5);
     });
     Events.on('impact', AudioSynth.playImpact);
     Events.on('water:splash', AudioSynth.playSplash);
@@ -41887,7 +41916,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
 
     Events.on('checkpoint:reached', function (data) {
       AudioSynth.playCheckpoint(data);
-      _showToast('Beacon lit. You restart here if you fall.', 3.5);
+      _showToast('Balise allumée. Si tu tombes, tu repars d’ici.', 3.5);
     });
     Events.on('level:cleared', function () {
       AudioSynth.playLevelCleared();
@@ -41904,7 +41933,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     Events.on('boss:phase', function (data) {
       AudioSynth.playBossIntro();
       if (data && data.phase) {
-        _showToast(data.phase === 3 ? 'He is burning up. This is his last stand.' : 'He is heating up. Now he breathes fire, too.', 2.4);
+        _showToast(data.phase === 3 ? 'Il brûle. C’est son dernier combat.' : 'Il s’échauffe. Maintenant, il crache aussi du feu.', 2.4);
       }
     });
     Events.on('boss:defeated', function (data) {
@@ -41968,23 +41997,23 @@ window.addEventListener('DOMContentLoaded', () => {
   }
   canvas.addEventListener('webglcontextlost',e=>{
     e.preventDefault();
-    failed('The graphics connection was interrupted. Reload to restart the game.');
+    failed('La connexion graphique a été interrompue. Recharge la page pour relancer le jeu.');
   });
   // Paint the crest before building the geometry. Reveal the live scene only
   // when the first draw has reached the GPU, without a synchronous readback.
   function start(){
     try {
-      if(!window.SMR?.Engine)throw Error('Game engine could not be loaded.');
+      if(!window.SMR?.Engine)throw Error('Le moteur du jeu n’a pas pu être chargé.');
       const e=SMR.Engine;e.init(canvas);
       const gl=e.gl;
-      if(!gl)return failed('This game needs WebGL 2. Enable hardware acceleration, then reload in a current browser.');
+      if(!gl)return failed('Ce jeu a besoin de WebGL 2. Active l’accélération matérielle, puis recharge la page dans un navigateur récent.');
       if(e.initErrors?.length)throw Error(e.initErrors[0]);
-      if(SMR.Renderer?.shaderErrors?.length)throw Error('Shader initialization failed.');
+      if(SMR.Renderer?.shaderErrors?.length)throw Error('L’initialisation des shaders a échoué.');
       window.__READY=true;
       requestAnimationFrame(()=>{
         if(window.__BOOT_FAILED)return;
         if(gl.isContextLost()||SMR.Renderer?.shaderErrors?.length)
-          return failed('The materials could not load. Check hardware acceleration, then reload.');
+          return failed('Les matériaux n’ont pas pu être chargés. Vérifie l’accélération matérielle, puis recharge la page.');
         const fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);
         gl.flush();
         SMR.AudioHUD?.prepareAudio?.();
@@ -41999,7 +42028,7 @@ window.addEventListener('DOMContentLoaded', () => {
       });
     } catch(err) {
       console.error('[SMR]',err);
-      failed('The 3D scene could not start. Close other graphics-heavy tabs, then reload.');
+      failed('La scène 3D n’a pas pu démarrer. Ferme les autres onglets gourmands en graphismes, puis recharge la page.');
     }
   }
   setTimeout(start,28);
