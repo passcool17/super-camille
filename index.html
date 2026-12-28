@@ -42104,7 +42104,7 @@ window.addEventListener('DOMContentLoaded', () => {
 // user gesture. Missing manifest or clips are ignored silently: the game keeps working without them.
 (function(){
   var BASE='./assets/voices/';
-  var VER='?v=essai1'; // cache-bust: never reuse older pitch-shifted clips
+  var VER='?v=essai1b'; // cache-bust: never reuse older pitch-shifted clips
   var VOICE_GAIN=0.8; // into the game master bus (0.82) => ~0.66 effective, same chain as SFX/music
   var KNOWN=['title','jump1','jump2','jump3','fire1','fire2','hurt1','hurt2','win1','win2'];
   var GROUPS={title:['title'],jump:['jump1','jump2','jump3'],fire:['fire1','fire2'],hurt:['hurt1','hurt2'],win:['win1','win2']};
@@ -42211,7 +42211,7 @@ window.addEventListener('DOMContentLoaded', () => {
   }
   function init(){hookStart();hookEvents();setInterval(function(){if(current&&muted())stopCurrent()},250)}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
-  window.CamilleVoices={play:play,log:log,stop:stopCurrent,version:'essai1',gain:VOICE_GAIN,mix:function(){var c=audioCtx();var s=synth();return {sharedCtx:!!(s&&s.ctx&&s.ctx===c),onMasterBus:!!(c&&voiceOut(c)!==c.destination),gain:VOICE_GAIN}},get available(){return available},get playing(){return currentKind}};
+  window.CamilleVoices={play:play,log:log,stop:stopCurrent,version:'essai1b',gain:VOICE_GAIN,mix:function(){var c=audioCtx();var s=synth();return {sharedCtx:!!(s&&s.ctx&&s.ctx===c),onMasterBus:!!(c&&voiceOut(c)!==c.destination),gain:VOICE_GAIN}},get available(){return available},get playing(){return currentKind}};
 })();
 </script>
 <script>
