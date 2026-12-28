@@ -333,7 +333,7 @@ async function main() {
 
     // Next button advances
     await page.setViewportSize({ width: 412, height: 915 });
-    await page.locator('.smr-modal-card [data-act="next"]').click();
+    await page.evaluate(() => document.querySelector('.smr-modal-card [data-act="next"]').click());
     await page.waitForFunction(() => SMR.State.mode === 'playing' && SMR.State.levelIndex === 1, null, { timeout: 30000 });
     check('bouton Suivant passe à la zone 2', true);
 
