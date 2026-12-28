@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Super Camille : Réalisme — Le Conduit de la Couronne</title>
-<meta name="description" content="Traverse un aqueduc ensoleillé, affronte la tempête et renverse le pont de Krag-Bowser avec Camille. Jeu 3D WebGL2 jouable dans le navigateur.">
+<meta name="description" content="Traverse un aqueduc ensoleillé, affronte la tempête et renverse le pont de Brise-Fourneau avec Camille. Jeu 3D WebGL2 jouable dans le navigateur.">
 <meta name="theme-color" content="#0c1218">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="fr_CA">
 <meta property="og:title" content="Super Camille · Réalisme">
-<meta property="og:description" content="Traverse un aqueduc ensoleillé, affronte la tempête et renverse le pont de Krag-Bowser avec Camille. Jeu 3D WebGL2 jouable dans le navigateur.">
+<meta property="og:description" content="Traverse un aqueduc ensoleillé, affronte la tempête et renverse le pont de Brise-Fourneau avec Camille. Jeu 3D WebGL2 jouable dans le navigateur.">
 <meta property="og:url" content="https://passcool17.github.io/super-camille/">
 <meta property="og:image" content="https://passcool17.github.io/super-camille/og-image.jpg">
 <meta property="og:image:secure_url" content="https://passcool17.github.io/super-camille/og-image.jpg">
@@ -19,7 +19,7 @@
 <meta property="og:image:alt" content="Super Camille · Réalisme — Camille sur le sentier ensoleillé de l’Aqueduc.">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Super Camille · Réalisme">
-<meta name="twitter:description" content="Traverse un aqueduc ensoleillé, affronte la tempête et renverse le pont de Krag-Bowser avec Camille. Jeu 3D WebGL2 jouable dans le navigateur.">
+<meta name="twitter:description" content="Traverse un aqueduc ensoleillé, affronte la tempête et renverse le pont de Brise-Fourneau avec Camille. Jeu 3D WebGL2 jouable dans le navigateur.">
 <meta name="twitter:image" content="https://passcool17.github.io/super-camille/og-image.jpg">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%22-6%20-10%2060%2060%22%20fill%3D%22%23ffd36d%22%3E%3Crect%20x%3D%22-6%22%20y%3D%22-10%22%20width%3D%2260%22%20height%3D%2260%22%20rx%3D%2214%22%20fill%3D%22%2315191e%22/%3E%3Cpath%20fill-rule%3D%22evenodd%22%20d%3D%22M4%2010l11%208%209-14%209%2014%2011-8-5%2019H9zm20%204-4%207%204%205%204-5z%22/%3E%3Cpath%20d%3D%22M9%2032h30v4H9z%22/%3E%3Ccircle%20cx%3D%223%22%20cy%3D%228%22%20r%3D%222.5%22/%3E%3Ccircle%20cx%3D%2245%22%20cy%3D%228%22%20r%3D%222.5%22/%3E%3Ccircle%20cx%3D%2224%22%20cy%3D%223.5%22%20r%3D%222.5%22/%3E%3C/svg%3E">
 <style>
@@ -33638,7 +33638,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
 
     return {
       index: 2,
-      name: "Obsidian Foundry & Krag-Bowser's Bridge",
+      name: "Fonderie d’obsidienne",
       subtitle: 'Zone 1-3 · The Molten Citadel',
       biome: 'citadel',
       lava: { heat: 0.9 },
@@ -37259,7 +37259,9 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     }
     if (cause === 'fireball' && boss.hurtCooldown > 0) return false;
 
-    const dmg = Math.max(1, amount | 0);
+    // Fireballs deal half damage (0.5): 24 hits to empty 12 HP instead of 12.
+    // Stomp (2), shell (3) and steam (1) keep their previous integer damage.
+    const dmg = cause === 'fireball' ? 0.5 : Math.max(1, amount | 0);
     boss.hp = Math.max(0, boss.hp - dmg);
     boss.hurtCooldown = cause === 'fireball' ? 0.22 : 0.38;
 
@@ -39804,11 +39806,11 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     storyOpen: [
       'Suis les pièces jusqu’au premier noyau du conduit.',
       'Traverse la gorge glissante de pluie pour prendre le deuxième noyau.',
-      'Brise le pont de Krag-Bowser pour libérer le dernier noyau.'
+      'Brise le pont de Brise-Fourneau pour libérer le dernier noyau.'
     ],
     storyClear: [
       'Un noyau est récupéré. Le prochain se trouve passé l’orage, de l’autre côté de la gorge.',
-      'Deux noyaux sont récupérés. Le dernier est dans la fonderie, derrière Krag-Bowser.',
+      'Deux noyaux sont récupérés. Le dernier est dans la fonderie, derrière Brise-Fourneau.',
       'Les trois noyaux sont récupérés.'
     ],
     zone: 'Zone ',
@@ -39922,7 +39924,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
      </header>
      <div class="cc-launch">
       <h1 id="cc-title" aria-label="Super Camille : Réalisme">${emblem}</h1>
-      <p class="cc-brief">Récupère les trois noyaux du conduit et fais tomber le pont de Krag-Bowser.</p>
+      <p class="cc-brief">Récupère les trois noyaux du conduit et fais tomber le pont de Brise-Fourneau.</p>
       <div class="cc-choose">
        <button id="smr-btn-play">${playIcon}<strong>Commencer l’aventure</strong><kbd>${enterIcon}</kbd></button>
        <nav class="cc-chapters" aria-label="Commencer à une zone">
@@ -40526,19 +40528,13 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
      S:[58,'M1 13 15 0H54V16H23L19 20V27L49 36 58 46V67L44 80H0V64H35L40 60V53L10 43 1 34Z'],
      E:[53,'M0 0H52V16H18V32H47V47H18V64H53V80H0Z']
     };
-    let width=6,paths='';
-    for(let letter of 'KRAG-BOWSER'){
-      let [advance,stroke]=glyph[letter];
-      paths+=' <path fill-rule="evenodd" transform="translate('+width+' 0)" d="'+stroke+'"/>';
-      width+=advance+6
-    }
-    return `<svg class="cc-warden-type" role="img" aria-label="Krag-Bowser" viewBox="0 -5 ${width+6} 100">
+    return `<svg class="cc-warden-type" role="img" aria-label="Brise-Fourneau" viewBox="0 -8 760 108">
       <defs>
         <linearGradient id="cc-fireline" x1="0" x2="0" y1="0" y2="1">
          <stop stop-color="#fffce9"/><stop offset=".39" stop-color="#ffebbe"/><stop offset=".68" stop-color="#ffac53"/><stop offset="1" stop-color="#c7521e"/>
         </linearGradient>
         <linearGradient id="cc-bead" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#fff5d2"/><stop offset=".54" stop-color="#e89246"/><stop offset=".661" stop-color="#a3491a"/><stop offset="1" stop-color="#ffb65f"/></linearGradient>
-        <g id="cc-forge-type">${paths}</g>
+        <text id="cc-forge-type" x="380" y="78" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-size="78" font-weight="900" letter-spacing="2">BRISE-FOURNEAU</text>
       </defs>
       <g transform="translate(7 0) skewX(-4.5)" stroke-linejoin="round">
         <use href="#cc-forge-type" fill="#1a0906" stroke="#180a04" stroke-width="8" y="5"/>
@@ -40799,7 +40795,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     ['wet', 1, function () { return _px() > 6 && _px() < 26; }, function () { return _px() > 30; }, 'La pierre mouillée est glissante. Relâche un peu d’avance pour t’arrêter.', 0, 6],
     ['lava', 2, function () { return _px() > 8 && _px() < 17; }, function () { return _px() > 19.5; }, 'La lave coûte une vie au moindre contact. Des étincelles en jaillissent : laisse-en une retomber, puis passe.', 0, 12],
     ['plate', 2, function () { return _px() > 56 && _px() < 62; }, function () { return _px() > 65; }, 'La prochaine plaque tombe quand tu restes dessus. Continue d’avancer.', 0, 9],
-    ['flower', 2, function () { return State.powerState < 2 && _px() > 74 && _px() < 83 && _ahead(State.level.questionBlocks, 7, function (b) { return b.reward === 'flower' && !b.spent; }); }, function () { return State.powerState === 2 || _px() > 88; }, 'Le bloc doré ici cache une fleur de braise. Krag-Bowser est tout près.', 0, 12]
+    ['flower', 2, function () { return State.powerState < 2 && _px() > 74 && _px() < 83 && _ahead(State.level.questionBlocks, 7, function (b) { return b.reward === 'flower' && !b.spent; }); }, function () { return State.powerState === 2 || _px() > 88; }, 'Le bloc doré ici cache une fleur de braise. Brise-Fourneau est tout près.', 0, 12]
   ];
 
     function fieldNotes(){
@@ -41347,7 +41343,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       /* 2. Krag-Bowser Boss Bar */
       '<div id="smr-boss-bar" class="smr-hidden">' +
         '<div class="smr-boss-head">' +
-          '<span class="smr-boss-name">'+wardenMask+'Krag-Bowser</span>' +
+          '<span class="smr-boss-name">'+wardenMask+'Brise-Fourneau</span>' +
           '<span class="smr-boss-phase" id="smr-boss-phase"></span>' +
         '</div>' +
         '<div class="smr-boss-track">' +
@@ -41376,7 +41372,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
 
         '<div class="smr-lab-sec cc-character">' +
           '<div class="smr-lab-lbl"><span>Personnage</span><small>Glisse pour tourner</small></div>' +
-          '<div class="smr-seg-grid two"><button class="smr-chip" data-cast="0">Camille</button><button class="smr-chip" data-cast="1">Goomba</button><button class="smr-chip" data-cast="2">Koopa</button><button class="smr-chip" data-cast="3">Krag-Bowser</button><button class="smr-chip" data-cast="4">Étincelle de magma</button></div>' +
+          '<div class="smr-seg-grid two"><button class="smr-chip" data-cast="0">Camille</button><button class="smr-chip" data-cast="1">Goomba</button><button class="smr-chip" data-cast="2">Koopa</button><button class="smr-chip" data-cast="3">Brise-Fourneau</button><button class="smr-chip" data-cast="4">Étincelle de magma</button></div>' +
           '<div class="smr-lab-lbl cc-pose-label">Animation<small id="cc-tempo"><button type="button" data-tempo="0">Figer</button><button type="button" data-tempo=".25">¼×</button><button type="button" data-tempo=".5">½×</button><button type="button" data-tempo="1">1×</button></small></div><div id="cc-poses"></div>' +
         '</div>' +
         '<div class="smr-lab-sec">' +
@@ -42102,15 +42098,15 @@ window.addEventListener('DOMContentLoaded', () => {
 // user gesture. Missing manifest or clips are ignored silently: the game keeps working without them.
 (function(){
   var BASE='./assets/voices/';
-  var VER='?v=essai1b'; // cache-bust: never reuse older pitch-shifted clips
+  var VER='?v=essai1c'; // cache-bust: never reuse older pitch-shifted clips
   var VOICE_GAIN=0.8; // into the game master bus (0.82) => ~0.66 effective, same chain as SFX/music
-  var KNOWN=['title','jump1','jump2','jump3','fire1','fire2','hurt1','hurt2','win1','win2'];
-  var GROUPS={title:['title'],jump:['jump1','jump2','jump3'],fire:['fire1','fire2'],hurt:['hurt1','hurt2'],win:['win1','win2']};
-  var COOLDOWN={title:0,jump:1600,fire:1100,hurt:1300,win:0};
-  var PRIORITY={title:2,win:2,hurt:1,fire:0,jump:0};
+  var KNOWN=['title','jump1','jump2','jump3','fire1','fire2','hurt1','hurt2','win1','win2','core_found','boss_intro','boss_win'];
+  var GROUPS={title:['title'],jump:['jump1','jump2','jump3'],fire:['fire1','fire2'],hurt:['hurt1','hurt2'],win:['win1','win2'],core_found:['core_found'],boss_intro:['boss_intro'],boss_win:['boss_win']};
+  var COOLDOWN={title:0,jump:1600,fire:1100,hurt:1300,win:0,core_found:800,boss_intro:0,boss_win:0};
+  var PRIORITY={title:2,win:2,hurt:1,fire:0,jump:0,core_found:2,boss_intro:2,boss_win:3};
   var JUMP_CHANCE=0.55;
   var available=null, loading=null, buffers={}, current=null, currentKind=null, last={}, ctx=null, gesture=false, titlePlayed=false;
-  var log=[];
+  var log=[], hooks=[];
   function now(){return performance.now()}
   function muted(){try{var S=window.SMR&&SMR.State;return !!(S&&S.settings&&S.settings.audioMuted)}catch(e){return false}}
   function synth(){try{return window.SMR&&SMR.AudioHUD&&SMR.AudioHUD.synth||null}catch(e){return null}}
@@ -42205,11 +42201,14 @@ window.addEventListener('DOMContentLoaded', () => {
     E.on('player:fire',function(){play('fire')});
     E.on('player:hurt',function(){play('hurt')});
     E.on('level:cleared',function(){play('win')});
+    E.on('coin:collected',function(d){ if(d&&d.type==='core'){ hooks.push({kind:'core_found',t:Math.round(now())}); play('core_found'); } });
+    E.on('boss:intro',function(){ hooks.push({kind:'boss_intro',t:Math.round(now())}); play('boss_intro'); });
+    E.on('boss:defeated',function(){ hooks.push({kind:'boss_win',t:Math.round(now())}); play('boss_win'); });
     E.on('settings:changed',function(){if(muted())stopCurrent()});
   }
   function init(){hookStart();hookEvents();setInterval(function(){if(current&&muted())stopCurrent()},250)}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
-  window.CamilleVoices={play:play,log:log,stop:stopCurrent,version:'essai1b',gain:VOICE_GAIN,mix:function(){var c=audioCtx();var s=synth();return {sharedCtx:!!(s&&s.ctx&&s.ctx===c),onMasterBus:!!(c&&voiceOut(c)!==c.destination),gain:VOICE_GAIN}},get available(){return available},get playing(){return currentKind}};
+  window.CamilleVoices={play:play,log:log,hooks:hooks,stop:stopCurrent,version:'essai1c',gain:VOICE_GAIN,mix:function(){var c=audioCtx();var s=synth();return {sharedCtx:!!(s&&s.ctx&&s.ctx===c),onMasterBus:!!(c&&voiceOut(c)!==c.destination),gain:VOICE_GAIN}},get available(){return available},get playing(){return currentKind}};
 })();
 </script>
 <script>
@@ -42886,6 +42885,77 @@ window.addEventListener('DOMContentLoaded', () => {
 }
 #smr-modal-backdrop .smr-modal-card:has(.cc-medal-summary) > .smr-modal-grid { display:none; }
 </style>
+
+<div id="cc-world-signs" aria-hidden="true"></div>
+<style>
+#cc-world-signs{position:fixed;inset:0;pointer-events:none;z-index:6;overflow:hidden}
+#cc-world-signs .cc-sign{
+  position:absolute;left:0;top:0;transform:translate(-50%,-100%);
+  min-width:7.2em;padding:.28em .62em .32em;
+  border:2px solid #e2b15a;border-radius:4px;
+  background:linear-gradient(180deg,#6a3b1d,#3d2212);
+  color:#ffe7b0;font:700 clamp(11px,2.4vw,16px)/1.1 Georgia,"Times New Roman",serif;
+  letter-spacing:.02em;text-align:center;white-space:nowrap;
+  box-shadow:0 2px 0 #2a1408,0 6px 12px #0006;
+  text-shadow:0 1px 0 #2a1208;
+}
+#cc-world-signs .cc-sign::after{
+  content:"";position:absolute;left:50%;bottom:-9px;width:3px;height:9px;background:#8a5a2b;transform:translateX(-50%);
+}
+</style>
+<script>
+(function(){
+  var SIGNS=[
+    [{text:'Aqueduc Camille',x:9.2,y:4.6,z:-1.6},{text:'Atelier Camille',x:18.5,y:5.1,z:-1.8}],
+    [{text:'Viaduc PassCool',x:8.6,y:4.7,z:-1.6},{text:'PassCool',x:17.8,y:5.0,z:-1.8}],
+    [{text:'Fonderie Camille',x:8.8,y:4.6,z:-1.6},{text:'Atelier PassCool',x:18.2,y:5.0,z:-1.8}]
+  ];
+  var root=document.getElementById('cc-world-signs');
+  var nodes=[];
+  function ensure(n){
+    while(nodes.length<n){
+      var el=document.createElement('div');
+      el.className='cc-sign';
+      root.appendChild(el);
+      nodes.push(el);
+    }
+  }
+  function project(pos){
+    var cam=window.SMR&&SMR.State&&SMR.State.camera;
+    if(!cam||!cam.viewProj)return null;
+    var v=cam.viewProj, x=pos[0], y=pos[1], z=pos[2];
+    var X=v[0]*x+v[4]*y+v[8]*z+v[12];
+    var Y=v[1]*x+v[5]*y+v[9]*z+v[13];
+    var W=v[3]*x+v[7]*y+v[11]*z+v[15];
+    if(!(W>0.05))return null;
+    return [((X/W)+1)*0.5*innerWidth, (1-(Y/W))*0.5*innerHeight];
+  }
+  function frame(){
+    var S=window.SMR&&SMR.State;
+    var mode=S&&S.mode;
+    var show=S&&(mode==='playing'||mode==='boss_intro'||mode==='paused');
+    var idx=S?Math.max(0,Math.min(2,S.levelIndex|0)):0;
+    var list=show?SIGNS[idx]:[];
+    ensure(2);
+    for(var i=0;i<nodes.length;i++){
+      var el=nodes[i];
+      var sign=list[i];
+      if(!sign){ el.style.display='none'; continue; }
+      var p=project([sign.x,sign.y,sign.z]);
+      if(!p||p[0]<-40||p[0]>innerWidth+40||p[1]<0||p[1]>innerHeight+40){ el.style.display='none'; continue; }
+      el.style.display='block';
+      el.textContent=sign.text;
+      el.dataset.sign=sign.text;
+      el.dataset.zone=String(idx);
+      el.style.left=p[0].toFixed(1)+'px';
+      el.style.top=p[1].toFixed(1)+'px';
+    }
+    requestAnimationFrame(frame);
+  }
+  window.CamilleSigns={list:function(){return SIGNS.map(function(z){return z.map(function(s){return s.text})})}, visible:function(){return nodes.filter(function(n){return n.style.display!=='none'}).map(function(n){return n.textContent})}};
+  requestAnimationFrame(frame);
+})();
+</script>
 
 </body>
 </html>

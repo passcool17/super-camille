@@ -37,7 +37,7 @@
 
 ## Ressources, sources et licences
 - **Moteur WebGL2 mono-fichier** : adapté de `super-mario-realism` (copie locale `/workspace/super-mario-realism`, jamais modifiée), avec personnage procédural 3D reconstruit pour Camille (cheveux blonds longs, lunettes rondes, hoodie brun chocolat, sac rose, jeans bleus, Converse noires/blanches).
-- **Voix de Camille (français québécois)** : 10 extraits MP3 mono 44,1 kHz 96 kbps (-16,4 à -16,0 LUFS) dans `./assets/voices/` + `manifest.json`, générés par le bot Voix avec ElevenLabs. **Depuis le 27 déc. 2026 : Essai 1 « Camille Jeune QC »** (`voice_id` `45z95wv0Dv73XyT9A3RL`, `eleven_v4`, accent `fr-quebec`), voix naturelle **sans pitch-shift** et sans filtre robot (remplace le candidat B +3,5 demi-tons). Les fichiers sont chargés avec `?v=essai1b` (manifeste et MP3) pour ne jamais resservir d’anciens extraits en cache ; aucun service worker dans ce jeu. **Depuis le 27 déc. 2026 (go de Pascal « oui go ») : `jump3.mp3` remplacé** par `/workspace/voix/super-camille/jump3_trop_hot.mp3` — `jump3` dit maintenant « Wouah, trop hot ! » (2,22 s, 27 002 octets) au lieu de « Wouah, trop haut ! » ; même voix ElevenLabs Essai 1.
+- **Voix de Camille (français québécois)** : 10 extraits MP3 mono 44,1 kHz 96 kbps (-16,4 à -16,0 LUFS) dans `./assets/voices/` + `manifest.json`, générés par le bot Voix avec ElevenLabs. **Depuis le 27 déc. 2026 : Essai 1 « Camille Jeune QC »** (`voice_id` `45z95wv0Dv73XyT9A3RL`, `eleven_v4`, accent `fr-quebec`), voix naturelle **sans pitch-shift** et sans filtre robot (remplace le candidat B +3,5 demi-tons). Les fichiers sont chargés avec `?v=essai1c` (manifeste et MP3) pour ne jamais resservir d’anciens extraits en cache ; aucun service worker dans ce jeu. **Depuis le 27 déc. 2026 (go de Pascal « oui go ») : `jump3.mp3` remplacé** par `/workspace/voix/super-camille/jump3_trop_hot.mp3` — `jump3` dit maintenant « Wouah, trop hot ! » (2,22 s, 27 002 octets) au lieu de « Wouah, trop haut ! » ; même voix ElevenLabs Essai 1.
 - **Mix des voix en jeu** (`CamilleVoices`) : avant, les voix jouaient dans un `AudioContext` séparé, gain 0,95, directement vers la sortie (hors du bus du jeu, d’où un rendu détaché et fort, « mégaphone »). Maintenant, elles passent par le contexte audio du jeu et son bus principal (`masterGain` 0,82 → compresseur → limiteur), comme les effets et l’ambiance, avec un gain de 0,8 (≈ 0,66 effectif) et seulement un passe-haut très doux à 90 Hz (pas d’égalisation mégaphone). Le mode muet coupe toujours les voix (vérification `audioMuted` + bus principal) ; déblocage au premier geste inchangé.
 - **Aperçu social** : `og-image.jpg` (1200×630), balises Open Graph et Twitter Card (`summary_large_image`).
 
@@ -61,7 +61,7 @@ Il y a **1 noyau de conduit par zone** (pas 3 dans une même zone). Le noyau est
 Pièces placées, comptées dans `index.html` après `City.prepare` :
 - Zone 01 Aqueduc ensoleillé : 66 pièces (51 collectibles, dont 3 de la route haute désactivée tant que l’écluse est fermée, + 15 pièces de blocs). Drapeau x = 114, départ x = 3, soit environ 111 m.
 - Zone 02 Viaduc de calcaire : 62 pièces (52 collectibles, dont 7 de route haute, + 10 de blocs). Drapeau x = 118, environ 115 m.
-- Zone 03 Fonderie d’obsidienne : 55 pièces (47 collectibles, dont 8 de route haute, + 8 de blocs). Objectif x = 132, environ 129 m, plus le combat contre Krag-Bowser.
+- Zone 03 Fonderie d’obsidienne : 55 pièces (47 collectibles, dont 8 de route haute, + 8 de blocs). Objectif x = 132, environ 129 m, plus le combat contre Brise-Fourneau.
 
 Vitesse : marche 7,4 m/s, course 10,6 m/s. Un trajet direct prend donc environ 15 s en marchant, mais les sauts, ennemis, détours et le boss allongent la partie. Les chronos sont volontairement larges.
 
@@ -82,6 +82,19 @@ Le chrono est strict : un temps égal à la cible ne donne pas la médaille.
 - `node tests/verify-progress.mjs` (local) et `node tests/verify-progress.mjs --url <url>`.
 - `node tests/verify-progress.mjs --prove-fail` injecte des seuils de médailles toujours vrais et doit sortir en code non nul.
 - Captures non versionnées : `previews/medals-title-412x915.png`, `previews/medals-title-915x412.png`, `previews/medals-title-1280x720.png`, `previews/medals-clear-412x915.png`, `previews/medals-victory-412x915.png`.
+
+
+## Boss, pancartes et nouvelles voix (27 déc. 2026)
+- **Boss final** : le nom anglais Krag-Bowser est remplacé partout où le joueur le voit par **Brise-Fourneau** (barre de vie, intro, indices, histoire, écran titre, fiche du Labo, métadonnées). L’intro dessinait `KRAG-BOWSER` avec des glyphes SVG ; elle affiche maintenant `BRISE-FOURNEAU` en texte SVG, avec le même dégradé de feu. Le nom anglais ne reste que dans des commentaires de code.
+- **Boules de feu contre le boss** : le boss a toujours 12 PV. Une boule de feu retire 0,5 PV au lieu de 1, donc il faut 24 boules de feu au lieu de 12. Le saut (2), la carapace (3) et la vapeur (1) ne changent pas. Les phases restent à 8 PV et 4 PV, soit la 8e et la 16e boule de feu. La barre de vie suit les PV (une boule : environ 95,8 %).
+- **Pancartes** : deux pancartes en bois par zone, textes DOM projetés depuis la caméra (aucun appel de dessin WebGL ajouté). Zone 1 : « Aqueduc Camille », « Atelier Camille ». Zone 2 : « Viaduc PassCool », « PassCool ». Zone 3 : « Fonderie Camille », « Atelier PassCool ». Elles suivent la caméra et se cachent hors de l’écran, en pause titre et sur les écrans de fin.
+- **Voix** : 3 nouveaux extraits Essai 1 dans `assets/voices/`, manifeste passé de 10 à 13 extraits, cache-bust `?v=essai1c`, `CamilleVoices.version = 'essai1c'`.
+  - `core_found.mp3` (2,325 s, « Super, j'ai trouvé un noyau ! ») au ramassage d’un noyau de conduit.
+  - `boss_intro.mp3` (2,116 s, « C'est parti, montre-moi ce que t'as ! ») à l’entrée du combat.
+  - `boss_win.mp3` (1,802 s, « Ouais ! On l'a eu ! ») à la défaite du boss.
+  - Un extrait absent du manifeste n’est pas téléchargé, donc pas de 404.
+- Vérifications : `node tests/verify-boss-fireball.mjs`, `node tests/verify-camille-extras.mjs`, chacun avec `--prove-fail` et `--url`.
+- Captures non versionnées : `previews/signs-z0-start-412x915.png`, `previews/signs-z0-later-412x915.png`, `previews/signs-z1-start-412x915.png`, `previews/signs-z1-later-412x915.png`, `previews/signs-z2-start-412x915.png`, `previews/signs-z2-later-412x915.png`.
 
 ## Prochaines étapes
 1. Validation mobile par `Testeur QA · jeux & apps` (412×915 portrait et 915×412 paysage, directions du pad, textes français, console et réseau).

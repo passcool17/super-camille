@@ -134,6 +134,39 @@
       "lufs": -16.0,
       "true_peak_dbtp": -1.9,
       "pitch_shift": "none (natural Voice Design Essai 1)"
+    },
+    {
+      "key": "core_found",
+      "file": "core_found.mp3",
+      "category": "core",
+      "text": "Super, j'ai trouvé un noyau !",
+      "duration_s": 2.325,
+      "size_bytes": 28256,
+      "lufs": -16.0,
+      "true_peak_dbtp": -2.0,
+      "pitch_shift": "none (natural Voice Design Essai 1)"
+    },
+    {
+      "key": "boss_intro",
+      "file": "boss_intro.mp3",
+      "category": "boss",
+      "text": "C'est parti, montre-moi ce que t'as !",
+      "duration_s": 2.116,
+      "size_bytes": 25748,
+      "lufs": -16.1,
+      "true_peak_dbtp": -1.6,
+      "pitch_shift": "none (natural Voice Design Essai 1)"
+    },
+    {
+      "key": "boss_win",
+      "file": "boss_win.mp3",
+      "category": "boss",
+      "text": "Ouais ! On l'a eu !",
+      "duration_s": 1.802,
+      "size_bytes": 21986,
+      "lufs": -16.4,
+      "true_peak_dbtp": -2.2,
+      "pitch_shift": "none (natural Voice Design Essai 1)"
     }
   ],
   "pitch_shift": "none (natural Voice Design Essai 1)"
