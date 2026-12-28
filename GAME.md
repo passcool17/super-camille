@@ -96,6 +96,11 @@ Le chrono est strict : un temps égal à la cible ne donne pas la médaille.
 - Vérifications : `node tests/verify-boss-fireball.mjs`, `node tests/verify-camille-extras.mjs`, chacun avec `--prove-fail` et `--url`.
 - Captures non versionnées : `previews/signs-z0-start-412x915.png`, `previews/signs-z0-later-412x915.png`, `previews/signs-z1-start-412x915.png`, `previews/signs-z1-later-412x915.png`, `previews/signs-z2-start-412x915.png`, `previews/signs-z2-later-412x915.png`.
 
+## Narines de Camille (28 déc. 2026)
+- Les deux paires de petites boules des narines flottaient devant le nez (centres à E ≈ 1,50 et E ≈ 1,85 de l’ellipsoïde du nez, centre (0, −0,028, 0,234), rayons (0,033, 0,038, 0,042)). Elles sont maintenant posées sur le dessous avant du nez : aile extérieure `(.014*i, −.055, .256)`, rayons (.0065, .0032, .0055), E ≈ 0,96 ; ombre intérieure `(.0115*i, −.0585, .2525)`, rayons (.0045, .0022, .0038), E ≈ 0,96. Mêmes 2 appels `ball(...)`, aucun appel de dessin ajouté.
+- Vérification : `node tests/verify-camille-nostrils.mjs` (et `--url <url>` pour la version en ligne). `--prove-fail` vérifie que les anciennes coordonnées sont refusées.
+- Captures non versionnées : `previews/nostrils-before-front.png`, `previews/nostrils-before-34.png`, `previews/nostrils-after-front.png`, `previews/nostrils-after-34.png`, `previews/nostrils-before-after.png`.
+
 ## Prochaines étapes
 1. Validation mobile par `Testeur QA · jeux & apps` (412×915 portrait et 915×412 paysage, directions du pad, textes français, console et réseau).
 2. Ajout sur le Portail PassCool par Chef de cabinet une fois QA validé.
