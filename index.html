@@ -13666,6 +13666,109 @@ function leg(root,w,side,hip,scale,sw,air,poseTitle,floorY){
  solePoint(ankle,-.078,.049,.133*scale,1.52,1-w.dead);
  submit('boot',ankle)
 }
+// Camille facial expressions: blinks + happy / hurt / focused, blended smoothly.
+// Drives only the existing lids, brows and the face blendshape (smile channel): no new meshes, no added draw calls.
+const Face={
+ happy:0,hurt:0,focused:0,happyHold:0,hurtHold:0,focusHold:0,
+ blink:0,blinkClock:0,nextBlink:2.8+Math.random()*2.5,blinkQueue:[],blinks:0,counted:false,
+ lastT:null,forceName:null,forceLeft:0,state:'neutral',wired:false,
+ happyPulse(d){this.happyHold=Math.max(this.happyHold,d)},
+ hurtPulse(d){this.hurtHold=Math.max(this.hurtHold,d)},
+ focusPulse(d){this.focusHold=Math.max(this.focusHold,d)},
+ wire(){
+  if(this.wired||!SMR.Events)return;this.wired=true;
+  const on=(n,f)=>SMR.Events.on(n,f);
+  on('player:jump',()=>this.happyPulse(.6));
+  on('coin:collected',e=>{if(e&&e.type==='core')this.happyPulse(1.8)});
+  on('player:power',e=>{if(e&&e.to>e.from)this.happyPulse(1.6)});
+  on('level:cleared',()=>this.happyPulse(6));
+  on('boss:defeated',()=>this.happyPulse(6));
+  on('player:hurt',()=>this.hurtPulse(1.1));
+  on('player:died',()=>this.hurtPulse(2.5));
+  on('player:fire',e=>{if(!e||!e.spark)this.focusPulse(.7)});
+ },
+ startBlink(dbl){
+  this.blinkQueue.push([0,.065,1],[.065,.135,0]);
+  if(dbl)this.blinkQueue.push([.2,.255,1],[.255,.33,0]);
+  this.blinkClock=0;this.counted=false;
+ },
+ stepBlink(dt){
+  if(this.blinkQueue.length){
+   // Integrate the short blink (~0.14 s) in small steps so slow frames never skip it.
+   let rest=dt;this.blink=0;
+   while(rest>1e-6&&this.blinkQueue.length){const h=Math.min(rest,1/120);rest-=h;this.blink=Math.max(this.blink,this.stepBlinkQueue(h))}
+   return;
+  }
+  this.blinkClock+=dt;
+  if(!this.blinkQueue.length){
+   this.nextBlink-=dt;
+   if(this.nextBlink<=0){
+    this.startBlink(Math.random()<.22);
+    this.nextBlink=2.5+Math.random()*3.5;
+   }
+   this.blink=0;return;
+  }
+ },
+ stepBlinkQueue(dt){
+  this.blinkClock+=dt;
+  let v=0,done=true;
+  for(const [a,b,to] of this.blinkQueue){
+   if(this.blinkClock>=b){v=to;continue}
+   done=false;
+   if(this.blinkClock>=a){const k=(this.blinkClock-a)/(b-a);v=(to===1?k:1-k)}
+   break
+  }
+  if(v>.9&&!this.counted){this.counted=true;this.blinks++}
+  if(done)this.blinkQueue=[];
+  return v;
+ },
+ update(t,p,w,u){
+  this.wire();
+  // Real elapsed seconds (the sculpt clock can crawl on slow devices); clamped for pauses/tab switches.
+  const now=performance.now()/1000;
+  let dt=this.lastT===null?1/60:now-this.lastT;this.lastT=now;
+  if(!(dt>0))dt=1/60;else if(dt>3)dt=3;
+  const mode=State.mode;
+  // A hold still running at the start of this frame stays visible for this frame,
+  // even if a very slow frame lasts longer than the hold itself.
+  const happyWas=this.happyHold>0,hurtWas=this.hurtHold>0,focusWas=this.focusHold>0;
+  this.happyHold=Math.max(0,this.happyHold-dt);
+  this.hurtHold=Math.max(0,this.hurtHold-dt);
+  this.focusHold=Math.max(0,this.focusHold-dt);
+  if(this.forceLeft>0){this.forceLeft-=dt;if(this.forceLeft<=0){this.forceLeft=0;this.forceName=null}}
+  const celebrate=mode==='victory'||mode==='level_clear'||w.won>.3;
+  const hurtNow=!!(p&&(p.dead||p.invulnTimer>1.2))||mode==='gameover'||w.hit>.3;
+  const sprint=mode==='playing'&&!!(SMR.Input&&SMR.Input.sprintHeld)&&Math.abs(p?.vx||0)>.6&&!p?.dead;
+  let hurtT=hurtNow||hurtWas?1:0;
+  let happyT=!hurtT&&(celebrate||happyWas)?1:0;
+  let focusT=!hurtT&&!happyT&&(sprint||focusWas)?1:0;
+  if(this.forceName){
+   hurtT=this.forceName==='hurt'?1:0;happyT=this.forceName==='happy'?1:0;focusT=this.forceName==='focused'?1:0;
+  }
+  const k=1-Math.exp(-dt/.13);
+  this.hurt+=(hurtT-this.hurt)*k;
+  this.happy+=(happyT-this.happy)*k;
+  this.focused+=(focusT-this.focused)*k;
+  this.stepBlink(dt);
+  if(this.forceName==='blink')this.blink=1;
+  else if(this.forceName==='happy'||this.forceName==='focused'||this.forceName==='neutral')this.blink=0;
+  const sum=this.hurt+this.happy+this.focused;
+  this.state=this.hurt>.5?'hurt':this.happy>.5?'happy':this.focused>.5?'focused':this.blink>.5?'blink':'neutral';
+  return {hurt:this.hurt,happy:this.happy,focused:this.focused,blink:this.blink,neutral:Math.max(0,1-Math.min(1,sum))};
+ }
+};
+globalThis.CamilleFace={
+ state(){return Face.state},
+ weights(){const sum=Face.hurt+Face.happy+Face.focused;return {neutral:+Math.max(0,1-Math.min(1,sum)).toFixed(3),blink:+Face.blink.toFixed(3),happy:+Face.happy.toFixed(3),hurt:+Face.hurt.toFixed(3),focused:+Face.focused.toFixed(3),forced:Face.forceName}},
+ blinkCount(){return Face.blinks},
+ force(name,seconds){
+  const ok=['neutral','blink','happy','hurt','focused'];
+  if(!ok.includes(name))return false;
+  Face.forceName=name;Face.forceLeft=Math.max(.1,Number(seconds)||2);
+  if(name==='blink')Face.blink=1;
+  return true;
+ }
+};
 function playerModel(p,time){
  if(!p)return;
  let w=pose(p),u=State.mode==='title'&&!stageFrame,t=A.time;
@@ -13709,7 +13812,9 @@ function playerModel(p,time){
  let nod=-lean*.715+.018*cos(t*1.7)+.106*air*(1.31*w.fall-w.tuck)+.089*w.hit+.14*w.stomp+.59*w.aim+.25*w.dead-.079*win-.103*w.grip+(u?-.011+.048*sin(t*1.03)+titleWave*.11:0);
  nod+=.181*w.heel+.131*w.bend-.084*restraint+.028*run*sin(2*ph-1.2)-.094*w.wall+.164*w.bump;
  const head=mat(torso,T(0,ht,.022),RY(gaze-(u?0:.611*counter)),RX(nod),RZ(-roll*.78+.019*sin(t*1.44)),S(.91,.94,.92));
+ const fx=Face.update(t,p,w,u);
  smile=clamp(u?-.16+.38*titleWave+.126*sin(t*3.73+.4):-.39+.26*breath-.36*run-.18*w.land+.48*air+.681*win+.61*w.dead-.631*w.throw,-.90,.56);
+ smile=clamp(smile+.62*fx.happy-.30*fx.focused-.95*fx.hurt,-.90,.95);
  submit('face',head);
  // Long hair follows the head; a small secondary sway lags behind jumps, landings and running.
  let hairSway=.05*sin(t*5.3)*run+.09*air*(w.fall-.5)+.05*w.land*sin(t*9.)+.02*sin(t*1.7);
@@ -13717,7 +13822,7 @@ function playerModel(p,time){
  submit('cap',cap);
  submit('mustache',head);
  for(let i of [-1,1]){
-  let blinkY=blink(t)*(1.-.36*w.hit-.11*run-.15*w.land-.073*skid-.737*w.dead+.029*w.tuck*air);
+  let blinkY=(1.-fx.blink)*(1.-.36*w.hit-.11*run-.15*w.land-.073*skid-.737*w.dead+.029*w.tuck*air);
   let m=mat(head,T(i*.078,.047,.201),RY(i*.31),RX(-.172));
   let lookX=.052*sin(t*1.81)+.041*f+(u?.098*sin(t*2.6):.08*f*sw+.095*w.interest*f+.17*w.turn);
   let lookY=.082*air*(w.fall-w.tuck)+.379*w.aim;
@@ -13729,9 +13834,15 @@ function playerModel(p,time){
   let closure=clamp((1.-blinkY)*1.048);
   submit('eye',m,white,false);
   submit('cornea',m,white,false,'mario_tailor',-10,[1.+clamp(.031*lookX-.00146*i,-.008,.008),1.-clamp(.034*lookY,-.009,.009)]);
-  submit('upperLid',m,white,false,'mario_tailor',-5.4-closure);
-  submit('lowerLid',m,white,false,'mario_tailor',-7.6-closure);
-  submit('brow',mat(m,T(0,.076-.008*sw+.006*breath,.012),RZ(i*(.128*sw-.071*win+.038*breath)),S(i,1,1)));
+  // Expression lids: hurt squeezes both lids, happy lifts the lower lid into a smile-squint, focused lowers the upper lid.
+  let lidUp=clamp(closure+.80*fx.hurt+.42*fx.focused-.06*fx.happy*(1.-closure),0,1);
+  let lidLo=clamp(closure+.72*fx.hurt+.40*fx.happy*(1.-closure)+.14*fx.focused,0,1);
+  submit('upperLid',m,white,false,'mario_tailor',-5.4-lidUp);
+  submit('lowerLid',m,white,false,'mario_tailor',-7.6-lidLo);
+  // Brows: up for happy, inner ends down (furrow) for hurt, slightly lowered and flattened for focused.
+  let browY=.020*fx.happy-.010*fx.hurt-.008*fx.focused;
+  let browR=i*(.128*sw-.071*win+.038*breath-.05*fx.happy+.34*fx.hurt+.10*fx.focused);
+  submit('brow',mat(m,T(0,.076-.008*sw+.006*breath+browY,.012),RZ(browR),S(i,1,1)));
   leg(root,w,i,hip,scale,(w.walk)*(1-w.grip)*(1-w.slide),u?0:w.legAir*(1-win),u,cy);
   // Arms phase-lock to the opposite leg but the forearm, glove and
   // fingertips arrive in order. The elbow leads at both reversals.

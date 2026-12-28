@@ -101,6 +101,13 @@ Le chrono est strict : un temps égal à la cible ne donne pas la médaille.
 - Vérification : `node tests/verify-camille-nostrils.mjs` (et `--url <url>` pour la version en ligne). `--prove-fail` vérifie que les anciennes coordonnées sont refusées.
 - Captures non versionnées : `previews/nostrils-before-front.png`, `previews/nostrils-before-34.png`, `previews/nostrils-after-front.png`, `previews/nostrils-after-34.png`, `previews/nostrils-before-after.png`.
 
+## Expressions du visage de Camille (28 déc. 2026)
+- Clignements naturels à intervalles aléatoires (2,5 à 6 s, parfois doubles), sur l’écran titre, au repos et en marchant.
+- **Joyeuse** : saut (court), champignon, fleur de feu, noyau, fin de zone et victoire. **Grimace** : coup reçu, mort, partie terminée. **Concentrée** : course et tir de boule de feu. Priorité : grimace > joyeuse > concentrée > neutre, avec des transitions douces.
+- Anime les paupières, les sourcils et la déformation du visage déjà existants : aucun nouvel appel de dessin. Lunettes, cheveux et narines (db85c28) inchangés.
+- Crochet de test : `window.CamilleFace` avec `state()`, `weights()`, `blinkCount()` et `force(nom, secondes)`. `force` sert seulement aux tests et aux captures du Labo.
+- Vérification : `node tests/verify-camille-expressions.mjs` (aussi `--url <url>` et `--prove-fail`). Montage non versionné : `previews/camille-expressions.png`.
+
 ## Prochaines étapes
 1. Validation mobile par `Testeur QA · jeux & apps` (412×915 portrait et 915×412 paysage, directions du pad, textes français, console et réseau).
 2. Ajout sur le Portail PassCool par Chef de cabinet une fois QA validé.
