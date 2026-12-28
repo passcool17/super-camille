@@ -36805,14 +36805,12 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       p.animTime += dt;
     }
 
-    if (_levelClearTimer >= LEVEL_CLEAR_DUR) {
-      const nextIdx = State.levelIndex + 1;
-      if (nextIdx < State.levelCount) {
-        Engine.setMode('playing');
-        Engine.loadLevel(nextIdx);
-      } else {
-        Engine.setMode('victory');
-      }
+    // Hold the finished zone before the fade-to-black so the medal summary stays readable.
+    // The player continues with « Suivant » / « Voir la victoire » (no automatic advance).
+    if (_levelClearTimer >= LEVEL_CLEAR_DUR - 0.45) {
+      _levelClearTimer = LEVEL_CLEAR_DUR - 0.45;
+      State.curtainTime = _levelClearTimer;
+      State.curtainFade = 0;
     }
   }
 
@@ -42301,5 +42299,593 @@ window.addEventListener('DOMContentLoaded', () => {
   };
 })();
 </script>
+<script>
+// CamilleProgress: sauvegarde par zone (localStorage) et 3 médailles par zone.
+// Clé : super_camille_progress_v1. Lecture/écriture toujours dans try/catch.
+(function () {
+  'use strict';
+  var KEY = 'super_camille_progress_v1';
+  var ZONE_NAMES = ['Aqueduc ensoleillé', 'Viaduc de calcaire', 'Fonderie d’obsidienne'];
+  var SHORT = ['Aqueduc', 'Viaduc', 'Fonderie'];
+  // Cibles mesurées dans index.html (voir GAME.md) :
+  // Zone 1 : 66 pièces placées (51 collectibles dont 3 highroute + 15 blocs) ; drapeau x=114, départ x=3.
+  // Zone 2 : 62 pièces placées (52 collectibles dont 7 highroute + 10 blocs) ; drapeau x=118.
+  // Zone 3 : 55 pièces placées (47 collectibles dont 8 highroute + 8 blocs) ; objectif x=132 + boss.
+  // Collectionneur ≈ 60–70 % des pièces placées, arrondi. 1 noyau de conduit par zone.
+  // Chrono : trajet ~111–129 m à 7,4 m/s (marche) / 10,6 m/s (course), plus sauts, ennemis et, en zone 3, le boss.
+  var TARGETS = [
+    { cores: 1, coins: 40, time: 150, placedCoins: 66, length: 111 },
+    { cores: 1, coins: 40, time: 160, placedCoins: 62, length: 115 },
+    { cores: 1, coins: 35, time: 240, placedCoins: 55, length: 129 }
+  ];
+  var MEDAL_LABELS = { clear: 'Terminer la zone', collector: 'Collectionneur', chrono: 'Chrono' };
+
+  function emptyZone(i) {
+    return {
+      unlocked: i === 0,
+      cleared: false,
+      bestScore: 0,
+      bestTime: null,
+      bestCoins: 0,
+      bestCores: 0,
+      medals: { clear: false, collector: false, chrono: false }
+    };
+  }
+  function emptyData() {
+    return { version: 1, zones: [emptyZone(0), emptyZone(1), emptyZone(2)] };
+  }
+  function num(v, fallback) {
+    var n = Number(v);
+    return Number.isFinite(n) ? n : fallback;
+  }
+  function sanitize(raw) {
+    var base = emptyData();
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
+    var zones = Array.isArray(raw.zones) ? raw.zones : null;
+    if (!zones) return base;
+    for (var i = 0; i < 3; i++) {
+      var z = zones[i];
+      var out = base.zones[i];
+      if (!z || typeof z !== 'object') continue;
+      out.unlocked = i === 0 ? true : !!z.unlocked;
+      out.cleared = !!z.cleared;
+      out.bestScore = Math.max(0, Math.floor(num(z.bestScore, 0)));
+      out.bestCoins = Math.max(0, Math.floor(num(z.bestCoins, 0)));
+      out.bestCores = Math.max(0, Math.floor(num(z.bestCores, 0)));
+      if (z.bestTime === null || z.bestTime === undefined || z.bestTime === '') out.bestTime = null;
+      else {
+        var t = num(z.bestTime, NaN);
+        out.bestTime = Number.isFinite(t) && t >= 0 ? t : null;
+      }
+      var m = z.medals && typeof z.medals === 'object' ? z.medals : {};
+      out.medals.clear = !!m.clear;
+      out.medals.collector = !!m.collector;
+      out.medals.chrono = !!m.chrono;
+      if (out.cleared) out.medals.clear = true;
+      if (out.medals.clear) out.cleared = true;
+    }
+    base.zones[0].unlocked = true;
+    if (base.zones[0].cleared) base.zones[1].unlocked = true;
+    if (base.zones[1].cleared) base.zones[2].unlocked = true;
+    return base;
+  }
+
+  var memory = null; // fallback when storage is unavailable
+  var storageOK = true;
+
+  function readRaw() {
+    try {
+      return localStorage.getItem(KEY);
+    } catch (e) {
+      storageOK = false;
+      return null;
+    }
+  }
+  function load() {
+    var raw = readRaw();
+    if (raw == null) return memory ? sanitize(memory) : emptyData();
+    try {
+      return sanitize(JSON.parse(raw));
+    } catch (e) {
+      return memory ? sanitize(memory) : emptyData();
+    }
+  }
+  function save(data) {
+    var clean = sanitize(data || memory || emptyData());
+    memory = clean;
+    try {
+      localStorage.setItem(KEY, JSON.stringify(clean));
+      storageOK = true;
+    } catch (e) {
+      storageOK = false;
+    }
+    return clean;
+  }
+  function reset() {
+    memory = emptyData();
+    try { localStorage.removeItem(KEY); } catch (e) { storageOK = false; }
+    renderTitle();
+    return load();
+  }
+  function getZoneTargets(zoneIndex) {
+    var i = Math.max(0, Math.min(2, zoneIndex | 0));
+    var t = TARGETS[i];
+    return { cores: t.cores, coins: t.coins, time: t.time, placedCoins: t.placedCoins, length: t.length };
+  }
+  function evaluateMedals(zoneIndex, stats) {
+    var t = getZoneTargets(zoneIndex);
+    var s = stats || {};
+    var cleared = s.cleared !== false;
+    var cores = Math.max(0, num(s.cores, 0));
+    var coins = Math.max(0, num(s.coins, 0));
+    var time = num(s.time, Infinity);
+    return {
+      clear: !!cleared,
+      collector: !!cleared && cores >= t.cores && coins >= t.coins,
+      chrono: !!cleared && time < t.time
+    };
+  }
+  function recordZoneClear(zoneIndex, stats) {
+    var i = Math.max(0, Math.min(2, zoneIndex | 0));
+    var s = stats || {};
+    var data = load();
+    var z = data.zones[i];
+    var before = { clear: z.medals.clear, collector: z.medals.collector, chrono: z.medals.chrono };
+    var earned = evaluateMedals(i, {
+      cleared: true,
+      cores: s.cores,
+      coins: s.coins,
+      time: s.time,
+      score: s.score
+    });
+    var score = Math.max(0, Math.floor(num(s.score, 0)));
+    var coins = Math.max(0, Math.floor(num(s.coins, 0)));
+    var cores = Math.max(0, Math.floor(num(s.cores, 0)));
+    var time = num(s.time, null);
+    z.cleared = true;
+    z.unlocked = true;
+    z.medals.clear = z.medals.clear || earned.clear;
+    z.medals.collector = z.medals.collector || earned.collector;
+    z.medals.chrono = z.medals.chrono || earned.chrono;
+    z.bestScore = Math.max(z.bestScore || 0, score);
+    z.bestCoins = Math.max(z.bestCoins || 0, coins);
+    z.bestCores = Math.max(z.bestCores || 0, cores);
+    if (time !== null && Number.isFinite(time) && time >= 0) {
+      z.bestTime = z.bestTime === null ? time : Math.min(z.bestTime, time);
+    }
+    if (i < 2) data.zones[i + 1].unlocked = true;
+    save(data);
+    var newly = {
+      clear: earned.clear && !before.clear,
+      collector: earned.collector && !before.collector,
+      chrono: earned.chrono && !before.chrono
+    };
+    lastResult = {
+      zoneIndex: i,
+      stats: { score: score, coins: coins, cores: cores, time: time === null ? 0 : time },
+      earned: earned,
+      newly: newly,
+      bestScore: z.bestScore,
+      bestTime: z.bestTime,
+      targets: getZoneTargets(i)
+    };
+    renderTitle();
+    return { data: load(), newly: newly, earned: earned, zone: load().zones[i], result: lastResult };
+  }
+
+  var lastResult = null;
+  var run = null;
+
+  function S() { try { return window.SMR && SMR.State; } catch (e) { return null; } }
+
+  function beginRun(idx) {
+    var st = S();
+    run = {
+      zone: idx | 0,
+      time: 0,
+      coins: 0,
+      cores: 0,
+      scoreStart: st ? (st.score || 0) : 0,
+      recorded: false
+    };
+  }
+  function zoneScore() {
+    var st = S();
+    if (!st || !run) return 0;
+    return Math.max(0, Math.round((st.score || 0) - (run.scoreStart || 0)));
+  }
+  function snapshotRun() {
+    if (!run) return { score: 0, time: 0, coins: 0, cores: 0, zone: 0 };
+    return {
+      zone: run.zone,
+      score: zoneScore(),
+      time: run.time,
+      coins: run.coins,
+      cores: run.cores
+    };
+  }
+
+  function fmtTime(sec) {
+    if (sec === null || sec === undefined || !Number.isFinite(Number(sec))) return '—';
+    var s = Math.max(0, Math.floor(Number(sec)));
+    var m = Math.floor(s / 60);
+    var r = s % 60;
+    return m + ':' + (r < 10 ? '0' + r : r);
+  }
+  function fmtScore(n) {
+    try { return Math.round(n || 0).toLocaleString('fr-CA'); }
+    catch (e) { return String(Math.round(n || 0)); }
+  }
+
+  function medalSvg(kind) {
+    if (kind === 'clear') {
+      return '<svg class="cc-medal-ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M9 4.5h3.2v15.2L10.6 22 9 19.7z" fill="currentColor" opacity=".9"/><path d="M12.4 5.2h12.4l-3.1 5.1 3.1 5.1H12.4z" fill="currentColor"/><path d="M8.2 26.2h8.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+    }
+    if (kind === 'collector') {
+      return '<svg class="cc-medal-ico" viewBox="0 0 32 32" aria-hidden="true"><path d="M16 3.4 27.2 12 16 28.6 4.8 12z" fill="currentColor"/><path d="M16 3.4 16 28.6 11.2 12z" fill="#fff" opacity=".28"/><path d="M4.8 12h22.4" stroke="#3a2208" stroke-opacity=".35" stroke-width="1"/></svg>';
+    }
+    return '<svg class="cc-medal-ico" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="18" r="9.2" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="M16 18V12.6" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M16 18l4.1 2.4" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M13.1 4.6h5.8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M16 4.6v2.6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path d="M23.6 8.1l1.8-1.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  }
+
+  function medalSlot(kind, earned, newly) {
+    var label = MEDAL_LABELS[kind] + (earned ? ' : obtenue' : ' : non obtenue');
+    return '<span class="cc-medal' + (earned ? ' is-earned' : ' is-locked') + (newly ? ' is-new' : '') + '" title="' + label + '" aria-label="' + label + '">' +
+      medalSvg(kind) +
+      (newly ? '<span class="cc-new">Nouveau !</span>' : '') +
+      '</span>';
+  }
+
+  function renderTitle() {
+    var nav = document.querySelector('.cc-chapters');
+    if (!nav) return;
+    var data = load();
+    var total = 0;
+    for (var i = 0; i < 3; i++) {
+      var m = data.zones[i].medals;
+      total += (m.clear ? 1 : 0) + (m.collector ? 1 : 0) + (m.chrono ? 1 : 0);
+    }
+    var totalEl = document.getElementById('cc-medal-total');
+    if (!totalEl) {
+      totalEl = document.createElement('div');
+      totalEl.id = 'cc-medal-total';
+      totalEl.className = 'cc-medal-total';
+      var divider = nav.querySelector('.cc-divider');
+      if (divider && divider.nextSibling) nav.insertBefore(totalEl, divider.nextSibling);
+      else nav.appendChild(totalEl);
+    }
+    totalEl.textContent = total + ' / 9 médailles';
+
+    var btns = nav.querySelectorAll('[data-start-zone]');
+    for (var b = 0; b < btns.length; b++) {
+      var btn = btns[b];
+      var idx = Number(btn.dataset.startZone) || 0;
+      var z = data.zones[idx];
+      btn.classList.add('cc-zone-btn');
+      btn.classList.toggle('is-locked', !z.unlocked);
+      btn.classList.toggle('is-cleared', !!z.cleared);
+      if (!z.unlocked) {
+        btn.setAttribute('aria-disabled', 'true');
+        btn.setAttribute('aria-label', 'Zone ' + (idx + 1) + ' verrouillée : ' + ZONE_NAMES[idx]);
+      } else {
+        btn.removeAttribute('aria-disabled');
+        btn.setAttribute('aria-label', 'Jouer la zone ' + (idx + 1) + ' : ' + ZONE_NAMES[idx] + (z.cleared ? ', terminée' : ''));
+      }
+      var medals = btn.querySelector('.cc-zone-medals');
+      if (!medals) {
+        medals = document.createElement('span');
+        medals.className = 'cc-zone-medals';
+        btn.appendChild(medals);
+      }
+      medals.innerHTML = medalSlot('clear', z.medals.clear) + medalSlot('collector', z.medals.collector) + medalSlot('chrono', z.medals.chrono);
+      var best = btn.querySelector('.cc-zone-best');
+      if (!best) {
+        best = document.createElement('span');
+        best.className = 'cc-zone-best';
+        btn.appendChild(best);
+      }
+      if (!z.unlocked) best.textContent = 'Verrouillée';
+      else if (z.cleared) best.textContent = fmtTime(z.bestTime) + ' · ' + fmtScore(z.bestScore) + ' pts';
+      else best.textContent = 'À terminer';
+      var lock = btn.querySelector('.cc-zone-lock');
+      if (!z.unlocked) {
+        if (!lock) {
+          lock = document.createElement('span');
+          lock.className = 'cc-zone-lock';
+          lock.setAttribute('aria-hidden', 'true');
+          lock.innerHTML = '<svg viewBox="0 0 16 18" aria-hidden="true"><rect x="2.2" y="8" width="11.6" height="8.2" rx="1.6" fill="currentColor"/><path d="M4.6 8V5.6a3.4 3.4 0 0 1 6.8 0V8" fill="none" stroke="currentColor" stroke-width="1.7"/></svg>';
+          btn.appendChild(lock);
+        }
+      } else if (lock) lock.remove();
+    }
+  }
+
+  function summaryHtml(result) {
+    if (!result) return '';
+    var t = result.targets;
+    var st = result.stats;
+    var kinds = ['clear', 'collector', 'chrono'];
+    var slots = kinds.map(function (k) {
+      return '<div class="cc-sum-medal">' + medalSlot(k, result.earned[k], false) +
+        '<span class="cc-sum-name">' + MEDAL_LABELS[k] + '</span>' +
+        (result.newly[k] ? '<span class="cc-new">Nouveau !</span>' : '<span class="cc-new cc-new-spacer" aria-hidden="true">&nbsp;</span>') +
+        '</div>';
+    }).join('');
+    var coreOk = st.cores >= t.cores;
+    var coinOk = st.coins >= t.coins;
+    var timeOk = st.time < t.time;
+    return '<section class="cc-medal-summary" aria-label="Médailles de la zone">' +
+      '<div class="cc-sum-row">' + slots + '</div>' +
+      '<dl class="cc-sum-stats">' +
+        '<div><dt>Temps</dt><dd class="' + (timeOk ? 'ok' : '') + '">' + fmtTime(st.time) + ' <small>/ ' + fmtTime(t.time) + '</small></dd></div>' +
+        '<div><dt>Noyaux</dt><dd class="' + (coreOk ? 'ok' : '') + '">' + st.cores + ' <small>/ ' + t.cores + '</small></dd></div>' +
+        '<div><dt>Pièces</dt><dd class="' + (coinOk ? 'ok' : '') + '">' + st.coins + ' <small>/ ' + t.coins + '</small></dd></div>' +
+        '<div><dt>Record</dt><dd>' + fmtTime(result.bestTime) + ' · ' + fmtScore(result.bestScore) + ' pts</dd></div>' +
+      '</dl>' +
+    '</section>';
+  }
+
+  function ensureSummary(mode) {
+    var card = document.querySelector('#smr-modal-card, .smr-modal-card');
+    if (!card) return;
+    var existing = card.querySelector('.cc-medal-summary');
+    if (mode !== 'level_clear' && mode !== 'victory') {
+      if (existing) existing.remove();
+      return;
+    }
+    var st = S();
+    var idx = st ? (st.levelIndex | 0) : 0;
+    if (mode === 'victory') idx = 2;
+    if (!lastResult || lastResult.zoneIndex !== idx) {
+      // Show stored bests if the clear was recorded earlier, otherwise current run.
+      var data = load();
+      var z = data.zones[idx];
+      var snap = snapshotRun();
+      lastResult = {
+        zoneIndex: idx,
+        stats: { score: snap.score, coins: snap.coins, cores: snap.cores, time: snap.time },
+        earned: { clear: z.medals.clear, collector: z.medals.collector, chrono: z.medals.chrono },
+        newly: { clear: false, collector: false, chrono: false },
+        bestScore: z.bestScore,
+        bestTime: z.bestTime,
+        targets: getZoneTargets(idx)
+      };
+    }
+    var html = summaryHtml(lastResult);
+    if (existing) {
+      if (existing.getAttribute('data-sig') !== sig(lastResult)) {
+        existing.outerHTML = html.replace('<section ', '<section data-sig="' + sig(lastResult) + '" ');
+      }
+      return;
+    }
+    var actions = card.querySelector('.smr-modal-actions');
+    var wrap = document.createElement('div');
+    wrap.innerHTML = html.replace('<section ', '<section data-sig="' + sig(lastResult) + '" ');
+    var node = wrap.firstChild;
+    if (actions) card.insertBefore(node, actions);
+    else card.appendChild(node);
+  }
+  function sig(r) {
+    return [r.zoneIndex, r.stats.time, r.stats.coins, r.stats.cores, r.earned.clear, r.earned.collector, r.earned.chrono, r.newly.clear, r.newly.collector, r.newly.chrono, r.bestScore, r.bestTime].join('|');
+  }
+
+  function onClear(detail) {
+    var st = S();
+    if (!st) return;
+    var idx = detail && detail.levelIndex !== undefined ? detail.levelIndex | 0 : (st.levelIndex | 0);
+    if (!run || run.zone !== idx) beginRun(idx);
+    if (run.recorded) return;
+    run.recorded = true;
+    recordZoneClear(idx, snapshotRun());
+  }
+
+  function hookEvents() {
+    var E = window.SMR && SMR.Events;
+    if (!E || !E.on) return false;
+    E.on('level:loaded', function (data) {
+      var st = S();
+      var idx = data && data.levelIndex !== undefined ? data.levelIndex | 0 : (st ? st.levelIndex | 0 : 0);
+      if (st && st.mode === 'title') { run = null; renderTitle(); return; }
+      beginRun(idx);
+    });
+    E.on('level:restarted', function (data) {
+      var st = S();
+      var idx = data && data.levelIndex !== undefined ? data.levelIndex | 0 : (st ? st.levelIndex | 0 : 0);
+      beginRun(idx);
+    });
+    E.on('coin:collected', function (data) {
+      if (!run || run.recorded) return;
+      var st = S();
+      if (!st || (st.mode !== 'playing' && st.mode !== 'boss_intro')) return;
+      if (data && data.type === 'core') run.cores = Math.min(1, run.cores + 1);
+      else run.coins += 1;
+    });
+    E.on('level:cleared', function (detail) { onClear(detail); });
+    return true;
+  }
+
+  var lastTick = performance.now();
+  function tick(now) {
+    var dt = Math.min(0.1, Math.max(0, (now - lastTick) / 1000));
+    lastTick = now;
+    var st = S();
+    if (run && !run.recorded && st && st.mode === 'playing' && !st.frozen && !st.inspectorHold) {
+      var lt = Number(st.levelTime) || 0;
+      if (run.lastLevelTime == null || lt < run.lastLevelTime) run.lastLevelTime = lt;
+      var dlt = lt - run.lastLevelTime;
+      if (dlt > 0 && dlt < 2) run.time += dlt;
+      run.lastLevelTime = lt;
+    } else if (run && st) {
+      run.lastLevelTime = Number(st.levelTime) || 0;
+    }
+    if (st) {
+      if (st.mode === 'title') renderTitle();
+      if (st.mode === 'level_clear' || st.mode === 'victory') {
+        // Keep the clear card readable if the fade curtain was left opaque.
+        if (st.mode === 'level_clear' && (st.curtainFade || 0) > 0 && (st.curtainTime || 0) >= 3.2) st.curtainFade = 0;
+        ensureSummary(st.mode);
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function bindLocks() {
+    // Capture on document: the title overlay is built after this script starts,
+    // and a listener on the overlay would miss the button if it was not ready.
+    document.addEventListener('click', function (e) {
+      var btn = e.target.closest && e.target.closest('[data-start-zone]');
+      if (!btn) return;
+      var idx = Number(btn.dataset.startZone) || 0;
+      var data = load();
+      if (!data.zones[idx].unlocked) {
+        e.preventDefault();
+        e.stopPropagation();
+        e.stopImmediatePropagation();
+        btn.classList.add('is-shake');
+        setTimeout(function () { btn.classList.remove('is-shake'); }, 280);
+      }
+    }, true);
+  }
+
+  function boot() {
+    if (!hookEvents()) { setTimeout(boot, 60); return; }
+    bindLocks();
+    renderTitle();
+    requestAnimationFrame(tick);
+  }
+
+  window.CamilleProgress = {
+    KEY: KEY,
+    load: load,
+    save: save,
+    getZoneTargets: getZoneTargets,
+    evaluateMedals: evaluateMedals,
+    recordZoneClear: recordZoneClear,
+    reset: reset,
+    getRun: snapshotRun,
+    getLastResult: function () { return lastResult; },
+    storageAvailable: function () { return storageOK; },
+    refreshTitle: renderTitle
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+<style>
+.cc-medal-total {
+  margin: 0.45em 0 0.15em;
+  text-align: center;
+  font-size: clamp(11px, 1.5vh, 14px);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #ffe7b0;
+  text-shadow: 0 1px 4px #000a;
+}
+#smr-title-overlay .cc-jumps { align-items: stretch; gap: 6px; }
+#smr-title-overlay .cc-jumps button.cc-zone-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.28em;
+  padding: 0.45em 0.2em 0.4em;
+  position: relative;
+  border-radius: 12px;
+}
+#smr-title-overlay .cc-jumps button.cc-zone-btn.is-locked { opacity: 0.72; cursor: not-allowed; }
+.cc-zone-medals { display: flex; align-items: center; justify-content: center; gap: 5px; }
+.cc-medal {
+  position: relative;
+  width: 22px; height: 22px;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+.cc-medal-ico { width: 16px; height: 16px; display: block; }
+.cc-medal.is-earned {
+  color: #ffd36a;
+  background: radial-gradient(circle at 35% 30%, #ffe7a8, #d8891d 72%, #8a4c0c);
+  box-shadow: 0 0 0 1px #ffe6a6aa, 0 0 10px #ffb43a88;
+}
+.cc-medal.is-earned .cc-medal-ico { color: #4a2806; }
+.cc-medal.is-locked {
+  color: #8d8172;
+  background: radial-gradient(circle at 40% 32%, #2a3136, #12181c 78%);
+  box-shadow: inset 0 1px 2px #000a, 0 0 0 1px #ffffff22;
+}
+.cc-zone-best {
+  font-size: clamp(9px, 1.25vh, 12px);
+  font-weight: 620;
+  letter-spacing: 0.01em;
+  color: #fff4dccc;
+  line-height: 1.15;
+  max-width: 100%;
+  white-space: nowrap;
+}
+.cc-zone-lock {
+  position: absolute;
+  top: 3px; right: 4px;
+  width: 12px; height: 13px;
+  color: #f0d7a8;
+  opacity: 0.9;
+}
+.cc-zone-lock svg { width: 100%; height: 100%; display: block; }
+.cc-medal-summary { margin: 0.2em 0 0.9em; }
+.cc-sum-row { display: flex; justify-content: center; gap: 14px; margin-bottom: 0.7em; }
+.cc-sum-medal { display: flex; flex-direction: column; align-items: center; gap: 0.22em; min-width: 4.6em; }
+.cc-new-spacer { visibility: hidden; }
+.cc-sum-medal .cc-medal { width: 42px; height: 42px; }
+.cc-sum-medal .cc-medal-ico { width: 26px; height: 26px; }
+.cc-sum-name { font-size: 0.72em; font-weight: 700; letter-spacing: 0.02em; color: #fff3d6; text-align: center; line-height: 1.15; }
+.cc-new {
+  position: static;
+  display: inline-block;
+  margin-top: 0.1em;
+  background: #ffe08a;
+  color: #3a2106;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  padding: 0.12em 0.38em;
+  border-radius: 999px;
+  white-space: nowrap;
+  box-shadow: 0 1px 3px #0006;
+}
+.cc-sum-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.35em 0.8em;
+  margin: 0;
+  padding: 0.55em 0.2em 0.15em;
+  border-top: 1px solid #fff3cd4a;
+}
+.cc-sum-stats div { display: flex; justify-content: space-between; gap: 0.5em; align-items: baseline; min-width: 0; }
+.cc-sum-stats dt { margin: 0; font-size: 0.72em; letter-spacing: 0.08em; text-transform: uppercase; color: #f2ddbb; font-weight: 700; }
+.cc-sum-stats dd { margin: 0; font-size: 0.95em; font-weight: 760; color: #fff8e9; white-space: nowrap; }
+.cc-sum-stats dd small { font-weight: 620; color: #ffe7b8cc; }
+.cc-sum-stats dd.ok { color: #ffe08a; }
+#smr-modal-backdrop.clear .smr-modal-card { overflow: visible; }
+@media (max-aspect-ratio: 10299/10000) {
+  #smr-title-overlay .cc-choose { top: 71.6vh; }
+  #smr-title-overlay .cc-brief { bottom: 29.4vh; }
+  .cc-medal { width: 20px; height: 20px; }
+  .cc-medal-ico { width: 14px; height: 14px; }
+  #smr-title-overlay .cc-jumps button.cc-zone-btn { padding: 0.35em 0.12em 0.32em; }
+  .cc-sum-medal .cc-medal { width: 38px; height: 38px; }
+}
+@media (max-height: 510px) and (min-aspect-ratio: 103/100) {
+  .cc-medal-total { margin-top: 0.15em; font-size: 11px; }
+  .cc-medal { width: 18px; height: 18px; }
+  .cc-medal-ico { width: 13px; height: 13px; }
+  .cc-zone-best { font-size: 9px; }
+  .cc-sum-row { gap: 10px; margin-bottom: 0.4em; }
+  .cc-sum-medal .cc-medal { width: 32px; height: 32px; }
+  .cc-sum-medal .cc-medal-ico { width: 20px; height: 20px; }
+  .cc-medal-summary { margin-bottom: 0.45em; }
+}
+#smr-modal-backdrop .smr-modal-card:has(.cc-medal-summary) > .smr-modal-grid { display:none; }
+</style>
+
 </body>
 </html>

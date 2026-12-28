@@ -46,6 +46,43 @@
 - Non vérifié visuellement : l’écran de fin de zone (`level_clear`), resté noir quand le mode est forcé par script (fondu au noir de la séquence) ; ses textes sont traduits dans le code.
 - Captures locales (dossier `previews/`, non versionné) : `title-fr-portrait-412x915.png`, `title-fr-landscape-915x412.png`, `zone1-fr-portrait-412x915.png`, `zone1-fr-landscape-915x412.png`, `lab-fr-desktop.png`, `live-fr-portrait-412x915.png`, `live-fr-landscape-915x412.png`.
 
+
+## Sauvegarde et médailles (27 déc. 2026)
+- Progression par zone dans `localStorage`, clé `super_camille_progress_v1`. Lecture et écriture dans `try/catch` : JSON corrompu, forme invalide ou stockage indisponible reviennent à une progression vide (zone 1 débloquée).
+- Par zone : `unlocked`, `cleared`, `bestScore`, `bestTime` (secondes, `null` si jamais terminée), `bestCoins`, `bestCores`, `medals` `{ clear, collector, chrono }`.
+- Records monotones : meilleur score / pièces / noyaux = maximum ; meilleur temps = minimum une fois la zone terminée. Les médailles sont fusionnées par OU : une partie plus lente ou partielle ne retire pas une médaille déjà gagnée.
+- Déblocage : la zone 1 est toujours ouverte ; terminer la zone 1 ouvre la zone 2 ; terminer la zone 2 ouvre la zone 3. Les zones verrouillées restent visibles sur l’écran titre mais ne lancent pas la partie. Les pastilles « Aller à une scène » du Labo réalisme restent utilisables pour les 3 zones et l’arène du boss.
+- Stats de la zone en cours : temps de jeu (`levelTime`, arrêté en pause et hors mode `playing`), pièces ramassées dans la zone, noyau de la zone réellement pris, score gagné dans la zone (score actuel moins le score à l’entrée).
+- API de vérification : `window.CamilleProgress` (`KEY`, `load()`, `save(data)`, `getZoneTargets(zoneIndex)`, `evaluateMedals(zoneIndex, stats)`, `recordZoneClear(zoneIndex, stats)`, `reset()`).
+
+### 3 médailles par zone
+Il y a **1 noyau de conduit par zone** (pas 3 dans une même zone). Le noyau est accordé aussi au drapeau, donc la médaille Collectionneur compte seulement le noyau vraiment ramassé.
+
+Pièces placées, comptées dans `index.html` après `City.prepare` :
+- Zone 01 Aqueduc ensoleillé : 66 pièces (51 collectibles, dont 3 de la route haute désactivée tant que l’écluse est fermée, + 15 pièces de blocs). Drapeau x = 114, départ x = 3, soit environ 111 m.
+- Zone 02 Viaduc de calcaire : 62 pièces (52 collectibles, dont 7 de route haute, + 10 de blocs). Drapeau x = 118, environ 115 m.
+- Zone 03 Fonderie d’obsidienne : 55 pièces (47 collectibles, dont 8 de route haute, + 8 de blocs). Objectif x = 132, environ 129 m, plus le combat contre Krag-Bowser.
+
+Vitesse : marche 7,4 m/s, course 10,6 m/s. Un trajet direct prend donc environ 15 s en marchant, mais les sauts, ennemis, détours et le boss allongent la partie. Les chronos sont volontairement larges.
+
+| Zone | Terminer la zone | Collectionneur | Chrono |
+|---|---|---|---|
+| 01 Aqueduc ensoleillé | zone terminée | 1/1 noyau et 40 pièces (environ 61 % de 66) | moins de 150 s (2:30) |
+| 02 Viaduc de calcaire | zone terminée | 1/1 noyau et 40 pièces (environ 65 % de 62) | moins de 160 s (2:40) |
+| 03 Fonderie d’obsidienne | zone terminée | 1/1 noyau et 35 pièces (environ 64 % de 55) | moins de 240 s (4:00) |
+
+Le chrono est strict : un temps égal à la cible ne donne pas la médaille.
+
+### Interface
+- Écran titre / choix de zone : 3 médailles SVG par zone (drapeau, diamant, chronomètre), dorées si obtenues, sombres sinon, avec `aria-label`. Total `X / 9 médailles`. Pour une zone terminée : meilleur temps et meilleur score (`1:12 · 4 200 pts`).
+- Fin de zone et victoire : les 3 médailles, badge « Nouveau ! » sur une médaille obtenue pour la première fois, temps contre la cible chrono, noyaux et pièces contre la cible collectionneur, record.
+- La fin de zone ne passe plus toute seule à la zone suivante après 4,2 s : elle reste affichée avant le fondu au noir, et le joueur continue avec « Suivant » ou « Rejouer la zone ». Cela évite que le résumé des médailles disparaisse, et corrige l’écran sombre noté plus haut quand la séquence allait jusqu’au fondu.
+
+### Vérification
+- `node tests/verify-progress.mjs` (local) et `node tests/verify-progress.mjs --url <url>`.
+- `node tests/verify-progress.mjs --prove-fail` injecte des seuils de médailles toujours vrais et doit sortir en code non nul.
+- Captures non versionnées : `previews/medals-title-412x915.png`, `previews/medals-title-915x412.png`, `previews/medals-title-1280x720.png`, `previews/medals-clear-412x915.png`, `previews/medals-victory-412x915.png`.
+
 ## Prochaines étapes
 1. Validation mobile par `Testeur QA · jeux & apps` (412×915 portrait et 915×412 paysage, directions du pad, textes français, console et réseau).
 2. Ajout sur le Portail PassCool par Chef de cabinet une fois QA validé.
