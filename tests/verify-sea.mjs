@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Smoke test de la zone sous-marine de Super Camille.
-// Usage : node tests/verify-sea.mjs [--url URL]
+// Usage : node tests/verify-sea.mjs [--url URL] [--prove-fail]
+// --prove-fail : sert la page avec la brasse cassee (poussee vers le haut inversee) ; le test doit echouer. Sortie 0 seulement si un controle echoue.
 import { chromium } from '/usr/local/lib/pnpm/5/.pnpm/playwright@1.63.0-alpha-2026-08-31/node_modules/playwright/index.mjs';
 import http from 'http';
 import fs from 'fs';
@@ -33,6 +34,12 @@ function startServer() {
     if (!file.startsWith(ROOT)) { res.writeHead(403); res.end(); return; }
     fs.readFile(file, (err, buf) => {
       if (err) { res.writeHead(404); res.end('missing'); return; }
+      if (proveFail && /index\.html$/.test(file)) {
+        const src = buf.toString('utf8');
+        const broken = src.replace('p.vy = Math.max(p.vy, SWIM.stroke);', 'p.vy = Math.min(p.vy, -SWIM.stroke);');
+        if (broken === src) { res.writeHead(500); res.end('prove-fail: motif introuvable'); return; }
+        buf = Buffer.from(broken);
+      }
       res.writeHead(200, { 'content-type': mime[path.extname(file)] || 'application/octet-stream' });
       res.end(buf);
     });
@@ -150,6 +157,10 @@ async function main() {
     check('0 erreur console/page/404', realErrors.length === 0, realErrors);
     await ctx.close();
   } finally { await browser.close(); if (server) server.close(); }
+  if (proveFail) {
+    if (failures.length) { console.log('RESULT PROVE-FAIL OK (le test a bien echoue) :', failures.join(' | ')); process.exit(0); }
+    console.log('RESULT PROVE-FAIL BAD (le test passe alors que la nage est cassee)'); process.exit(1);
+  }
   if (failures.length) { console.log('RESULT FAIL', failures.join(' | ')); process.exit(1); }
   console.log('RESULT PASS'); process.exit(0);
 }

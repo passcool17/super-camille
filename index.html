@@ -13662,6 +13662,7 @@ function leg(root,w,side,hip,scale,sw,air,poseTitle,floorY){
  pitch=mix(pitch,side<0?-1.273:-.868,w.grip);
  angle=mix(angle,.793+.185*side,w.grip);
  toe=mix(toe,side<0?-.464:-.193,w.grip);
+ if(State.level&&State.level.underwater&&!poseTitle&&State.player&&!State.player.grounded&&!State.player.dead){const kc=(State.time||0)*6.4+(side<0?Math.PI:0);pitch=mix(pitch,.55+.45*sin(kc),1);angle=mix(angle,.35+.45*max(0,-sin(kc)),1)}
  let a=mat(root,T(side*(.084+.018*w.brake),hip,.0),RY(skew),RZ(side*(.041+.13*c+.086*air)),RX(pitch));
  let b=mat(a,T(0,-L,0),RX(angle));
  let ankle=mat(b,T(0,-K,0),RX(toe-angle-pitch),RY(side*.052));
@@ -13808,6 +13809,8 @@ function playerModel(p,time){
  lean+=.211*drive-.112*w.brake+.085*restraint+.069*w.extend-.067*w.boost+.087*w.wall-.156*w.bump;
  lean+=.225*w.tuckIn-.114*w.heel;
  lean=mix(lean,-.102+.029*sin(t*7.2),w.grip);
+ const swim=(State.level&&State.level.underwater&&!p.grounded&&!p.dead&&!u)?1:0;
+ if(swim)lean=mix(lean,1.02+.08*sin(t*3.1),swim); // swim pose: body tilted forward
  lean+=.036*press-.052*w.loft*air-.061*air*hang+.058*brace+.045*w.land+.112*w.fall*air;
  lean+=.254*w.reachJump+.109*w.split+.137*w.skip+.253*w.coil+.163*w.fend-.209*w.slidePace;
  hip-=.036*w.fend+.023*w.pressWet;
@@ -13918,6 +13921,7 @@ function playerModel(p,time){
   relax*=1-w.grip;
   relax=mix(relax,.83,w.wall);
   let flex=clamp(-.095*w.wrist+.219*strideArm*i*sin(ph+.12)+.103*(w.paddle-w.shoulder)+.091*restraint-.185*w.wall,-.29,.26);
+  if(swim){const cyc=t*5.2+i*Math.PI;pitch=mix(pitch,-.35+.95*sin(cyc),swim);spread=mix(spread,.55+.25*cos(cyc),swim);elbow=mix(elbow,-.55-.35*max(0,cos(cyc)),swim)}
   palm(torso,i,pitch,spread,elbow,.107+.086*run+.109*run*fore+.32*w.wall,i===-1?titleWave:0,clamp(relax),flex)
  }
  if(fire>.01)E.addDynamicLight([cx,cy+1.2,cz+.81],[1.,.52,.17],fire*(.38+.047*sin(t*7.1)),3.46);
@@ -38368,6 +38372,32 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
         amp: s.amp || 1.5, vx: s.kind === 'fish' ? -1.8 : 0, vy: 0, t: i * 0.73, burst: 0.6, alive: true, r: s.kind === 'fish' ? 0.5 : 0.55 });
     });
   }
+  // Push a sea creature out of rocks, shelves and the seabed (circle vs solid box).
+  function _seaCollide(e) {
+    const L = State.level; if (!L || !L.solids) return;
+    const r = e.r + 0.15;
+    for (let it = 0; it < 2; it++) for (const s of L.solids) {
+      if (s.invisible) continue;
+      const x0 = s.x, x1 = s.x + s.w, y0 = s.y, y1 = s.y + s.h;
+      const cx = M.clamp(e.x, x0, x1), cy = M.clamp(e.y, y0, y1);
+      let dx = e.x - cx, dy = e.y - cy;
+      const d2 = dx * dx + dy * dy;
+      if (d2 >= r * r) continue;
+      if (d2 > 1e-6) {
+        const d = Math.sqrt(d2), push = r - d;
+        e.x += dx / d * push; e.y += dy / d * push;
+        if (Math.abs(dx) > Math.abs(dy) && e.kind === 'fish') e.vx = dx > 0 ? Math.abs(e.vx) : -Math.abs(e.vx);
+      } else {
+        // centre inside the box: leave through the nearest face
+        const dl = e.x - x0, dr = x1 - e.x, db = e.y - y0, dt2 = y1 - e.y;
+        const m = Math.min(dl, dr, db, dt2);
+        if (m === dt2) e.y = y1 + r;
+        else if (m === db) e.y = y0 - r;
+        else if (m === dl) { e.x = x0 - r; if (e.kind === 'fish') e.vx = -Math.abs(e.vx); }
+        else { e.x = x1 + r; if (e.kind === 'fish') e.vx = Math.abs(e.vx); }
+      }
+    }
+  }
   function _updateSea(dt) {
     const p = State.player;
     if (!_sea.length || !p) return;
@@ -38398,6 +38428,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
         e.x = M.clamp(e.x + e.vx * dt, e.hx - 9, e.hx + 9);
         e.y = M.clamp(e.y + e.vy * dt, 2.8, 11.5);
       }
+      _seaCollide(e);
       for (const pr of State.projectiles) {
         if (pr && pr.active && pr.type === 'fireball' && Math.hypot(pr.x - e.x, pr.y - e.y) < e.r + 0.3) {
           e.alive = false; _explodeFireball(pr); State.score += 200;
@@ -38439,17 +38470,22 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
         _seaPut(_seaBody, e.x, e.y, 0, 0, 1.1, 0.6, 0.45, SEA_FISH);
         _seaPut(_seaFin, e.x - d * 0.7, e.y, 0, d * Math.PI * 0.5 + w, 0.55, 0.5, 0.12, SEA_FISH);
         _seaPut(_seaFin, e.x, e.y + 0.32, 0, 0, 0.35, 0.3, 0.08, SEA_FISH);
+        _seaPut(_seaFin, e.x - d * 0.72, e.y + 0.12, 0, d * (Math.PI * 0.5 - 0.7) + w, 0.3, 0.42, 0.08, [1.55, 0.8, 0.3]);
+        _seaPut(_seaFin, e.x + d * 0.05, e.y - 0.2, 0.2, d * 1.9 + Math.sin(t * 8 + e.hx) * 0.3, 0.22, 0.34, 0.06, [1.55, 0.8, 0.3]);
         _seaPut(_seaEye, e.x + d * 0.3, e.y + 0.08, 0.2, 0, 0.1, 0.1, 0.1, SEA_EYE);
       } else if (e.kind === 'jelly') {
         const s = 1 + Math.sin(t * 4 + e.hx) * 0.08;
         _seaPut(_seaBody, e.x, e.y + 0.15, 0, 0, 1.0 * s, 0.7 / s, 1.0 * s, SEA_JELLY);
-        for (let k = -1; k <= 1; k++) _seaPut(_seaFin, e.x + k * 0.25, e.y - 0.45, 0, Math.PI + Math.sin(t * 3 + k) * 0.15, 0.14, 0.8, 0.14, SEA_JELLY);
+        _seaPut(_seaBody, e.x, e.y + 0.02, 0.05, 0, 1.08 * s, 0.16, 1.02 * s, [1.35, 0.75, 1.4]);
+        for (let k = -2; k <= 2; k++) _seaPut(_seaFin, e.x + k * 0.19, e.y - 0.55 - (k & 1) * 0.12, (k & 1) * 0.12, Math.PI + Math.sin(t * 3 + k) * 0.22, 0.09, 1.0 + (k & 1) * 0.25, 0.09, SEA_JELLY);
       } else {
         const a = Math.atan2(e.vy, e.vx) - Math.PI * 0.5;
         const ux = -Math.sin(a), uy = Math.cos(a);
         _seaPut(_seaBody, e.x, e.y, 0, a, 0.7, 1.1, 0.7, SEA_SQUID);
         _seaPut(_seaFin, e.x + ux * 0.6, e.y + uy * 0.6, 0, a, 0.55, 0.5, 0.55, SEA_SQUID);
-        for (let k = -1; k <= 1; k++) _seaPut(_seaFin, e.x - ux * 0.7 + uy * k * 0.2, e.y - uy * 0.7 - ux * k * 0.2, 0, a + Math.PI, 0.16, 0.7, 0.16, SEA_SQUID);
+        _seaPut(_seaFin, e.x + ux * 0.42 + uy * 0.28, e.y + uy * 0.42 - ux * 0.28, 0, a + 0.9, 0.42, 0.5, 0.08, [1.1, 0.45, 0.55]);
+        _seaPut(_seaFin, e.x + ux * 0.42 - uy * 0.28, e.y + uy * 0.42 + ux * 0.28, 0, a - 0.9, 0.42, 0.5, 0.08, [1.1, 0.45, 0.55]);
+        for (let k = -2; k <= 2; k++) _seaPut(_seaFin, e.x - ux * 0.75 + uy * k * 0.15, e.y - uy * 0.75 - ux * k * 0.15, 0, a + Math.PI + Math.sin(t * 5 + k) * 0.18, 0.1, 0.85 - Math.abs(k) * 0.08, 0.1, SEA_SQUID);
         _seaPut(_seaEye, e.x + 0.12, e.y - 0.1, 0.33, 0, 0.12, 0.12, 0.1, SEA_EYE);
       }
     }
@@ -42731,7 +42767,7 @@ window.addEventListener('DOMContentLoaded', () => {
     { cores: 1, coins: 40, time: 150, placedCoins: 66, length: 111 },
     { cores: 1, coins: 40, time: 160, placedCoins: 62, length: 115 },
     { cores: 1, coins: 35, time: 240, placedCoins: 55, length: 129 },
-    { cores: 1, coins: 35, time: 150, placedCoins: 50, length: 113 }
+    { cores: 1, coins: 35, time: 80, placedCoins: 50, length: 113 }
   ];
   var MEDAL_LABELS = { clear: 'Terminer la zone', collector: 'Collectionneur', chrono: 'Chrono' };
 
