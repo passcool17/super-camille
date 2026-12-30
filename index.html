@@ -33863,7 +33863,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       floor('g1', 40, 34, 2),
       floor('g2', 78, 52, 2),
       rock('r0', 18, 2, 2.2, 2.4),
-      rock('r1', 28, 2, 2.6, 3.6),
+      rock('r1', 28, 2, 2.6, 2.4),
       rock('s0', 44, 6.2, 5, 0.9),
       rock('s1', 53, 8.6, 4.5, 0.9),
       rock('t0', 62, 7.0, 9, 1.4),
@@ -33883,8 +33883,8 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     const collectibles = [];
     addCoinRow(collectibles, 'l3_c0', 6, 3.6, 4, 1.2);
     addCoinArc(collectibles, 'l3_c1', 17.2, 21, 5.4, 1.0, 4);
-    addCoinArc(collectibles, 'l3_c2', 27, 31.6, 6.6, 1.0, 4);
-    addCoinArc(collectibles, 'l3_c3', 36.2, 39.8, 4.2, 1.2, 4);
+    [[27.0, 5.6], [28.4, 5.7], [29.8, 5.7], [31.2, 5.5]].forEach(([x, y], i) => collectibles.push(makeCoin('l3_c2_' + i, x, y, i * 0.45)));
+    addCoinArc(collectibles, 'l3_c3', 36.2, 39.8, 4.8, 0.6, 4);
     addCoinRow(collectibles, 'l3_c4', 44.8, 8.0, 4, 1.15);
     addCoinRow(collectibles, 'l3_c5', 53.6, 10.4, 4, 1.1);
     addCoinRow(collectibles, 'l3_c6', 63, 4.4, 6, 1.4);
@@ -33918,10 +33918,10 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       collectibles: collectibles,
       enemySpawns: [],
       seaSpawns: [
-        { kind: 'fish', x: 24, y: 4.2, min: 21, max: 27 },
-        { kind: 'jelly', x: 32.5, y: 8.2, amp: 1.1 },
-        { kind: 'fish', x: 38, y: 8.5, min: 35, max: 41 },
-        { kind: 'jelly', x: 43.2, y: 7.9, amp: 1.3 },
+        { kind: 'fish', x: 23, y: 4.2, min: 21, max: 24.6 },
+        { kind: 'jelly', x: 33.4, y: 10.1, amp: 0.7 },
+        { kind: 'fish', x: 38, y: 9.0, min: 35, max: 41 },
+        { kind: 'jelly', x: 43.2, y: 10.0, amp: 0.7 },
         { kind: 'squid', x: 56, y: 5.0 },
         { kind: 'fish', x: 66, y: 5.6, min: 62.5, max: 70.5 },
         { kind: 'jelly', x: 76, y: 6.0, amp: 1.6 },
