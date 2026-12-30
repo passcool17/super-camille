@@ -16,6 +16,8 @@ const givenUrl = urlFlag >= 0 ? args[urlFlag + 1] : null;
 const prefixFlag = args.indexOf('--shots-prefix');
 const shotsPrefix = prefixFlag >= 0 ? args[prefixFlag + 1] : 'sea-p1';
 const PREVIEW = path.join(ROOT, 'previews');
+const onlyFlag = args.indexOf('--only');
+const only = onlyFlag >= 0 ? args[onlyFlag + 1].split(',') : null;
 fs.mkdirSync(PREVIEW, { recursive: true });
 
 const MUTATIONS = {
@@ -35,7 +37,7 @@ const MUTATIONS = {
     'eau claire (brouillard)'
   ],
   passage: [
-    "{ kind: 'jelly', x: 32.5, y: 8.2, amp: 1.1 },\n        { kind: 'fish', x: 38, y: 8.5, min: 35, max: 41 },\n        { kind: 'jelly', x: 43.2, y: 7.9, amp: 1.3 },",
+    "{ kind: 'jelly', x: 33.4, y: 10.1, amp: 0.7 },\n        { kind: 'fish', x: 38, y: 9.0, min: 35, max: 41 },\n        { kind: 'jelly', x: 43.2, y: 10.0, amp: 0.7 },",
     "{ kind: 'jelly', x: 33, y: 5.0, amp: 1.8 },\n        { kind: 'fish', x: 38, y: 6.5, min: 35, max: 41 },\n        { kind: 'jelly', x: 42.5, y: 5.5, amp: 2.0 },",
     'passage bas x30-42 survivable'
   ],
@@ -48,7 +50,11 @@ const MUTATIONS = {
     'let ambDrawn = 0;',
     'let ambDrawn = 0; schools.length = 0;',
     'vie marine ambiance instanciee'
-  ]
+  ],
+  coins: ["      rock('r1', 28, 2, 2.6, 2.4),", "      rock('r1', 28, 2, 2.6, 3.6),", "toutes les pièces basses x26-44", [["    [[27.0, 5.6], [28.4, 5.7], [29.8, 5.7], [31.2, 5.5]].forEach(([x, y], i) => collectibles.push(makeCoin('l3_c2_' + i, x, y, i * 0.45)));", "    addCoinArc(collectibles, 'l3_c2', 27, 31.6, 6.6, 1.0, 4);"], ["    addCoinArc(collectibles, 'l3_c3', 36.2, 39.8, 4.8, 0.6, 4);", "    addCoinArc(collectibles, 'l3_c3', 36.2, 39.8, 4.2, 1.2, 4);"], ["        { kind: 'fish', x: 23, y: 4.2, min: 21, max: 24.6 },", "        { kind: 'fish', x: 24, y: 4.2, min: 21, max: 27 },"], ["        { kind: 'jelly', x: 33.4, y: 10.1, amp: 0.7 },", "        { kind: 'jelly', x: 32.5, y: 8.2, amp: 1.1 },"], ["        { kind: 'fish', x: 38, y: 9.0, min: 35, max: 41 },", "        { kind: 'fish', x: 38, y: 8.5, min: 35, max: 41 },"], ["        { kind: 'jelly', x: 43.2, y: 10.0, amp: 0.7 },", "        { kind: 'jelly', x: 43.2, y: 7.9, amp: 1.3 },"]]],
+  light: ["if (uSeaHeroFill > 0.5 && uClimate.x < -0.5) {", "if (false && uSeaHeroFill > 0.5 && uClimate.x < -0.5) {", "Camille lisible sous plateforme x60"],
+  fps: ["if (new URLSearchParams(location.search).get('fps') !== '1') return;", "if (true) return;", "compteur ?fps=1"],
+  fpsAlways: ["if (new URLSearchParams(location.search).get('fps') !== '1') return;", "if (false) return; // always show fps", "compteur ?fps=1"],
 };
 
 function startServer(mutationKey = null) {
@@ -63,6 +69,10 @@ function startServer(mutationKey = null) {
         const [from, to] = MUTATIONS[mutationKey];
         const src = buf.toString('utf8');
         let broken = src.replace(from, to);
+        for (const [f, t] of (MUTATIONS[mutationKey][3] || [])) {
+          if (!broken.includes(f)) { res.writeHead(500); res.end('prove-fail: motif introuvable pour ' + mutationKey); return; }
+          broken = broken.replace(f, () => t);
+        }
         if (mutationKey === 'draws') {
           broken = broken.replace('li === 3 ? 0 : Math.floor(x / CH)', 'Math.floor(x / CH)');
           broken = broken.replace('if(State.level?.underwater)return;', 'if(false && State.level?.underwater)return;').replace('if (state.level && state.level.underwater) {\n        if (!this._seaShadowCleared)', 'if (false && state.level && state.level.underwater) {\n        if (!this._seaShadowCleared)');
@@ -139,6 +149,151 @@ async function runLowPassageBot(page) {
       minY: +minY.toFixed(2)
     };
   });
+}
+
+async function runAllLowCoinsBot(page) {
+  return page.evaluate(() => {
+    const S = SMR.State, I = SMR.Input, E = SMR.Engine;
+    const runs = [];
+    let hits = 0;
+    const positions = [];
+    const onHit = () => { hits++; positions.push([+S.player.x.toFixed(2), +S.player.y.toFixed(2)]); };
+    const listened = !!(SMR.Events && SMR.Events.on && SMR.Events.off);
+    if (listened) SMR.Events.on('player:hurt', onHit);
+    try {
+      // qa: only right + swim, decision every 6 frames (same policy as QA).
+      // controlled: swims toward each coin centre and dives when too high.
+      for (const policy of ['qa', 'controlled']) for (const phase of [0, 120]) {
+        SMR_TEST.startGame(3);
+        S.powerState = 0;
+        E.stepFixed(phase);
+        SMR.Gameplay.getSeaCreatures().forEach((e, i) => { e.t = i * 0.73 + phase / 60; e.alive = true; });
+        SMR_TEST.teleport(26, 5.0, 0);
+        const p = S.player;
+        p.vx = 0; p.vy = 0; p.invulnTimer = 0;
+        const route = S.level.collectibles.filter(c => c.type === 'coin' && c.x >= 26 && c.x <= 44);
+        let deaths = 0, steps = 0, maxY = p.y, stroke = false, dive = false;
+        hits = 0; positions.length = 0;
+        const lives = S.lives;
+        while (steps < 60 * 12 && S.mode === 'playing' && p.x + p.w / 2 < 44.5) {
+          const cx = p.x + p.w / 2;
+          const c = route.filter(c => !c.collected && c.x >= cx - 0.4 && c.x - cx < 5).sort((a, b) => a.x - b.x)[0];
+          if (policy === 'qa') {
+            if (steps % 6 === 0) {
+              let target = c ? c.y - 0.6 : 3.2;
+              if (cx > 35 && cx < 41) target = Math.max(target, 4.2);
+              stroke = p.y < target; dive = false;
+            }
+          } else {
+            let target = c ? c.y - p.h / 2 : 4.4;
+            if (cx > 35 && cx < 41) target = Math.max(target, 4.2);
+            stroke = p.y < target - 0.15 && p.vy <= 0.3;
+            dive = (p.y > target + 0.25 && p.vy > 0.6) || p.y > target + 0.65;
+          }
+          E.stepFixed(1, () => { I.moveX = 1; I.jumpHeld = stroke; I.jumpPressed = false; I.crouchHeld = dive; });
+          steps++;
+          maxY = Math.max(maxY, p.y);
+          if (S.player.dead || S.powerState !== 0 || hits > 0 || S.lives < lives) {
+            deaths = Math.max(1, hits);
+            if (!positions.length) positions.push([+S.player.x.toFixed(2), +S.player.y.toFixed(2)]);
+            break;
+          }
+        }
+        I.moveX = 0; I.jumpHeld = false; I.jumpPressed = false; I.crouchHeld = false;
+        const collected = route.filter(c => c.collected).length;
+        const safe = deaths === 0 && !S.player.dead && S.mode === 'playing' && S.player.x + S.player.w / 2 >= 44.5 && route.length === 8;
+        // The simple QA pilot must survive; the pilot aiming at each coin must also collect every coin.
+        const ok = safe && (policy === 'qa' ? collected >= 6 : collected === route.length);
+        runs.push({ policy, phase, ok, x: +S.player.x.toFixed(2), maxY: +maxY.toFixed(2), deaths, collected, total: route.length,
+          missed: route.filter(c => !c.collected).map(c => c.x), hurt: positions.map(v => v.slice()) });
+      }
+    } finally {
+      if (listened) SMR.Events.off('player:hurt', onHit);
+      I.moveX = 0; I.jumpHeld = false; I.jumpPressed = false; I.crouchHeld = false;
+    }
+    return { ok: runs.length === 4 && runs.every(r => r.ok), runs };
+  });
+}
+
+async function characterLightCheck(browser, page) {
+  await page.evaluate(() => { SMR_TEST.startGame(3); SMR_TEST.teleport(60, 2.05, 0); });
+  await page.waitForTimeout(1200);
+  await page.evaluate(() => { SMR_TEST.teleport(60, 2.05, 0); });
+  await page.waitForTimeout(3000);
+  const pos = await page.evaluate(() => {
+    const P = SMR.State.player, v = Array.from(SMR.State.camera.viewProj);
+    const pr = (X, Y, Z) => {
+      const a = v[0] * X + v[4] * Y + v[8] * Z + v[12], b = v[1] * X + v[5] * Y + v[9] * Z + v[13], w = v[3] * X + v[7] * Y + v[11] * Z + v[15];
+      return [(a / w + 1) / 2 * innerWidth, (1 - b / w) / 2 * innerHeight];
+    };
+    return { x: P.x, y: P.y, dead: !!P.dead, top: pr(P.x + P.w / 2, P.y + P.h, P.z || 0), bottom: pr(P.x + P.w / 2, P.y, P.z || 0), draws: SMR.State.metrics.drawCalls };
+  });
+  const png = await page.screenshot({ timeout: 120000 });
+  const decoder = await browser.newPage();
+  let result;
+  try {
+    result = await decoder.evaluate(async ({ data, pos }) => {
+      const img = new Image();
+      img.src = 'data:image/png;base64,' + data;
+      await img.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width; canvas.height = img.height;
+      const g = canvas.getContext('2d'); g.drawImage(img, 0, 0);
+      // Regions calibrated on the QA portrait capture (projected character height 87.7 px).
+      const k = (pos.bottom[1] - pos.top[1]) / 87.72;
+      const mean = (rx0, ry0, rx1, ry1) => {
+        const x0 = Math.round(pos.top[0] + rx0 * k), y0 = Math.round(pos.top[1] + ry0 * k);
+        const w = Math.max(1, Math.round((rx1 - rx0) * k)), h = Math.max(1, Math.round((ry1 - ry0) * k));
+        const d = g.getImageData(x0, y0, w, h).data;
+        let sum = 0;
+        for (let i = 0; i < d.length; i += 4) sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+        return +(sum / (w * h)).toFixed(1);
+      };
+      return { hair: mean(-11.93, 6.63, 6.07, 39.63), shirt: mean(-2.93, 37.63, 12.07, 63.63) };
+    }, { data: png.toString('base64'), pos });
+  } finally { await decoder.close(); }
+  return { ok: !pos.dead && Math.abs(pos.x - 60) < 1 && result.hair >= 150 && result.shirt >= 75 && pos.draws > 0 && pos.draws < 100, ...result, draws: pos.draws };
+}
+
+async function readFpsOverlay(page) {
+  return page.evaluate(() => {
+    const el = document.getElementById('smr-fps');
+    if (!el) return { present: false };
+    const r = el.getBoundingClientRect(), cs = getComputedStyle(el);
+    return { present: true, visible: r.width > 0 && r.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden' && Number(cs.opacity) > 0,
+      text: el.textContent, inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight,
+      clickThrough: cs.pointerEvents === 'none' };
+  });
+}
+
+function fpsTextOk(o) {
+  if (!o || !o.present || !o.visible || !o.inside || !o.clickThrough) return false;
+  const m = /^(\d+) fps · ([\d.]+) ms\n(\d+) draws · (\d+) tris(?:\nGPU tier [\d.]+)?$/.exec(o.text || '');
+  return !!m && Number(m[2]) > 0 && Number(m[3]) > 0 && Number(m[4]) > 0;
+}
+
+async function fpsCheck(browser, url, existingPlain = null) {
+  const plain = existingPlain ? await readFpsOverlay(existingPlain) : null;
+  const out = { without: plain, with: null };
+  for (const enabled of (existingPlain ? [true] : [false, true])) {
+    const ctx = await browser.newContext({ viewport: { width: 412, height: 915 } });
+    const page = await ctx.newPage();
+    try {
+      const u = new URL(url);
+      if (enabled) u.searchParams.set('fps', '1');
+      await ready(page, u.toString());
+      await page.evaluate(() => SMR_TEST.startGame(3));
+      if (enabled) {
+        await page.waitForFunction(() => /draws/.test(document.getElementById('smr-fps')?.textContent || ''), null, { timeout: 8000 }).catch(() => {});
+        out.with = await readFpsOverlay(page);
+      } else {
+        await page.waitForTimeout(800);
+        out.without = await readFpsOverlay(page);
+      }
+    } finally { await ctx.close(); }
+  }
+  out.ok = !!out.without && !out.without.present && fpsTextOk(out.with);
+  return out;
 }
 
 async function runFullSuite(browser, url, takeShots) {
@@ -248,6 +403,19 @@ async function runFullSuite(browser, url, takeShots) {
   console.log('LOW_PASSAGE', JSON.stringify(passRes));
   check('passage bas x30-42 survivable', passRes.ok && passRes.coinsGained >= 2, passRes);
 
+  const allCoinsP = await runAllLowCoinsBot(page);
+  console.log('ALL_LOW_COINS_PORTRAIT', JSON.stringify(allCoinsP));
+  check('toutes les pièces basses x26-44 portrait', allCoinsP.ok, allCoinsP);
+
+  const light = await characterLightCheck(browser, page);
+  console.log('CHARACTER_LIGHT', JSON.stringify(light));
+  check('Camille lisible sous plateforme x60', light.ok, light);
+
+  const fps = await fpsCheck(browser, url, page);
+  console.log('FPS_OVERLAY', JSON.stringify(fps));
+  check('compteur ?fps=1', fps.ok, fps);
+  await page.evaluate(() => SMR_TEST.startGame(3));
+
   // Contact damage + full traversal + medal
   const hit = await page.evaluate(() => {
     const S = SMR.State, e = SMR.Gameplay.getSeaCreatures()[0];
@@ -297,6 +465,9 @@ async function runFullSuite(browser, url, takeShots) {
     if (x === 19 && takeShots) await shot(cdpL, shotsPrefix + '-915x412.png');
   }
   console.log('DRAWS_LANDSCAPE', JSON.stringify(lDraws));
+  const allCoinsL = await runAllLowCoinsBot(pageL);
+  console.log('ALL_LOW_COINS_LANDSCAPE', JSON.stringify(allCoinsL));
+  check('toutes les pièces basses x26-44 landscape', allCoinsL.ok, allCoinsL);
   const lMax = Math.max(...Object.values(lDraws).map(v => v.draws));
   check('draws < 100 landscape (x=19,60,95)', lMax < 100 && lMax > 0, lDraws);
 
@@ -339,7 +510,7 @@ async function debugCheck(browser, url) {
 
 async function runProveFail(browser) {
   let allProven = true;
-  for (const key of Object.keys(MUTATIONS)) {
+  for (const key of Object.keys(MUTATIONS).filter(k => !only || only.includes(k))) {
     const expectedSubstr = MUTATIONS[key][2];
     const srv = await startServer(key);
     const url = 'http://127.0.0.1:' + srv.address().port + '/index.html';
@@ -375,6 +546,19 @@ async function runProveFail(browser) {
         const pr = await runLowPassageBot(page);
         failed = !(pr.ok && pr.coinsGained >= 2);
         detail = pr;
+      } else if (key === 'coins') {
+        await page.evaluate(() => SMR.Engine.stop());
+        const portrait = await runAllLowCoinsBot(page);
+        await page.setViewportSize({ width: 915, height: 412 });
+        const landscape = await runAllLowCoinsBot(page);
+        detail = { portrait: portrait.runs, landscape: landscape.runs };
+        failed = !portrait.ok && !landscape.ok && [...portrait.runs, ...landscape.runs].some(r => r.deaths > 0);
+      } else if (key === 'light') {
+        detail = await characterLightCheck(browser, page);
+        failed = !detail.ok && (detail.hair < 150 || detail.shirt < 75);
+      } else if (key === 'fps' || key === 'fpsAlways') {
+        detail = await fpsCheck(browser, url);
+        failed = !detail.ok;
       } else if (key === 'debug') {
         const d = await debugCheck(browser, url);
         failed = !d.ok;
