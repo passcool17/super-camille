@@ -80,7 +80,7 @@ const EXPECT = [
   { cores: 1, coins: 40, time: 150 },
   { cores: 1, coins: 40, time: 160 },
   { cores: 1, coins: 35, time: 240 },
-  { cores: 1, coins: 35, time: 150 }
+  { cores: 1, coins: 35, time: 80 }
 ];
 
 async function main() {
