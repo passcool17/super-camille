@@ -140,7 +140,10 @@ Corrections après la QA de 24f053e. Le jeu reste inchangé dans les autres zone
 - **Camille sous les plateformes** : lumière d'appoint limitée aux parties sombres de Camille, seulement dans le Récif, sans appel de dessin supplémentaire. Luminosité cheveux / chandail à x 60 : test automatique 93,7 / 23,3 → 179,6 / 86,4 (seuils 150 / 75). QA sur 24f053e avait mesuré 95 / 42 avec ses propres zones de mesure.
 - **`?fps=1`** : compteur facultatif (HTML, aucun rendu supplémentaire) affichant fps, durée d'image en ms, appels de dessin et triangles ; le niveau GPU s'affiche s'il est connu. Ce jeu n'intègre pas detect-gpu. Absent sans le paramètre.
 - Vérification : nouveaux contrôles dans `tests/verify-sea.mjs` ; `--prove-fail --only coins,light,fps,fpsAlways` rétablit l'ancien comportement pour démontrer leur échec. Le pilotage simple (droite + nage) survit mais manque plusieurs pièces ; le pilotage qui utilise aussi la plongée ramasse les 8 pièces.
-- Captures prévues : `previews/recif-v2b-live-412x915.png` (x 60), `previews/recif-v2b-live-915x412.png`, `previews/recif-v2b-live-passage-412x915.png`.
+- Captures : `previews/recif-v2b-live-412x915.png` (x 60), `previews/recif-v2b-live-915x412.png`, `previews/recif-v2b-live-passage-412x915.png`.
+
+- Mesures locales 30 déc. (appels de dessin / triangles) : portrait x=19 : 88 / 283 096, x=60 : 89 / 295 098, x=95 : 86 / 269 750 ; paysage x=19 : 90 / 288 624, x=60 : 89 / 338 358, x=95 : 88 / 309 748.
+- Tests locaux : verify-sea complet réussi (lil-gui, compteur FPS, 0 erreur console/404) ; échecs démontrés sans correctif pour pièces, lumière, FPS masqué, FPS toujours visible et passage ; pad identique à la version précédente (Récif et Aqueduc, portrait et paysage) ; progression, boss, expressions et narines réussis. Pas encore testé sur un vrai S20 FE.
 
 ## Prochaines étapes
 1. Validation mobile par `Testeur QA · jeux & apps` (412×915 portrait et 915×412 paysage, directions du pad, textes français, console et réseau).
