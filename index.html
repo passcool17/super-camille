@@ -33894,7 +33894,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     addCoinRow(collectibles, 'l3_c0', 6, 3.6, 4, 1.2);
     addCoinArc(collectibles, 'l3_c1', 17.2, 21, 5.4, 1.0, 4);
     [[27.0, 5.6], [28.4, 5.7], [29.8, 5.7], [31.2, 5.5]].forEach(([x, y], i) => collectibles.push(makeCoin('l3_c2_' + i, x, y, i * 0.45)));
-    addCoinArc(collectibles, 'l3_c3', 36.2, 39.8, 4.8, 0.6, 4);
+    [[36.2, 5.1], [37.4, 5.2], [38.6, 5.2], [39.8, 5.1]].forEach(([x, y], k) => collectibles.push(makeCoin('l3_c3_' + k, x, y, k * 0.45)));
     addCoinRow(collectibles, 'l3_c4', 44.8, 8.0, 4, 1.15);
     addCoinRow(collectibles, 'l3_c5', 53.6, 10.4, 4, 1.1);
     addCoinRow(collectibles, 'l3_c6', 63, 4.4, 6, 1.4);

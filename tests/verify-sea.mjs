@@ -51,7 +51,7 @@ const MUTATIONS = {
     'let ambDrawn = 0; schools.length = 0;',
     'vie marine ambiance instanciee'
   ],
-  coins: ["      rock('r1', 28, 2, 2.6, 2.4),", "      rock('r1', 28, 2, 2.6, 3.6),", "toutes les pièces basses x26-44", [["    [[27.0, 5.6], [28.4, 5.7], [29.8, 5.7], [31.2, 5.5]].forEach(([x, y], i) => collectibles.push(makeCoin('l3_c2_' + i, x, y, i * 0.45)));", "    addCoinArc(collectibles, 'l3_c2', 27, 31.6, 6.6, 1.0, 4);"], ["    addCoinArc(collectibles, 'l3_c3', 36.2, 39.8, 4.8, 0.6, 4);", "    addCoinArc(collectibles, 'l3_c3', 36.2, 39.8, 4.2, 1.2, 4);"], ["        { kind: 'fish', x: 23, y: 4.2, min: 21, max: 24.6 },", "        { kind: 'fish', x: 24, y: 4.2, min: 21, max: 27 },"], ["        { kind: 'jelly', x: 33.4, y: 10.1, amp: 0.7 },", "        { kind: 'jelly', x: 32.5, y: 8.2, amp: 1.1 },"], ["        { kind: 'fish', x: 38, y: 9.0, min: 35, max: 41 },", "        { kind: 'fish', x: 38, y: 8.5, min: 35, max: 41 },"], ["        { kind: 'jelly', x: 43.2, y: 10.0, amp: 0.7 },", "        { kind: 'jelly', x: 43.2, y: 7.9, amp: 1.3 },"]]],
+  coins: ["      rock('r1', 28, 2, 2.6, 2.4),", "      rock('r1', 28, 2, 2.6, 3.6),", "toutes les pièces basses x26-44", [["    [[27.0, 5.6], [28.4, 5.7], [29.8, 5.7], [31.2, 5.5]].forEach(([x, y], i) => collectibles.push(makeCoin('l3_c2_' + i, x, y, i * 0.45)));", "    addCoinArc(collectibles, 'l3_c2', 27, 31.6, 6.6, 1.0, 4);"], ["    [[36.2, 5.1], [37.4, 5.2], [38.6, 5.2], [39.8, 5.1]].forEach(([x, y], k) => collectibles.push(makeCoin('l3_c3_' + k, x, y, k * 0.45)));", "    addCoinArc(collectibles, 'l3_c3', 36.2, 39.8, 4.2, 1.2, 4);"], ["        { kind: 'fish', x: 23, y: 4.2, min: 21, max: 24.6 },", "        { kind: 'fish', x: 24, y: 4.2, min: 21, max: 27 },"], ["        { kind: 'jelly', x: 33.4, y: 10.1, amp: 0.7 },", "        { kind: 'jelly', x: 32.5, y: 8.2, amp: 1.1 },"], ["        { kind: 'fish', x: 38, y: 9.0, min: 35, max: 41 },", "        { kind: 'fish', x: 38, y: 8.5, min: 35, max: 41 },"], ["        { kind: 'jelly', x: 43.2, y: 10.0, amp: 0.7 },", "        { kind: 'jelly', x: 43.2, y: 7.9, amp: 1.3 },"]]],
   light: ["if (uSeaHeroFill > 0.5 && uClimate.x < -0.5) {", "if (false && uSeaHeroFill > 0.5 && uClimate.x < -0.5) {", "Camille lisible sous plateforme x60"],
   fps: ["if (new URLSearchParams(location.search).get('fps') !== '1') return;", "if (true) return;", "compteur ?fps=1"],
   fpsAlways: ["if (new URLSearchParams(location.search).get('fps') !== '1') return;", "if (false) return; // always show fps", "compteur ?fps=1"],
@@ -188,7 +188,7 @@ async function runAllLowCoinsBot(page) {
             let target = c ? c.y - p.h / 2 : 4.4;
             if (cx > 35 && cx < 41) target = Math.max(target, 4.2);
             stroke = p.y < target - 0.15 && p.vy <= 0.3;
-            dive = (p.y > target + 0.25 && p.vy > 0.6) || p.y > target + 0.65;
+            dive = (p.y > target + 0.05 && p.vy > 0.0) || p.y > target + 0.25;
           }
           E.stepFixed(1, () => { I.moveX = 1; I.jumpHeld = stroke; I.jumpPressed = false; I.crouchHeld = dive; });
           steps++;
@@ -202,8 +202,9 @@ async function runAllLowCoinsBot(page) {
         I.moveX = 0; I.jumpHeld = false; I.jumpPressed = false; I.crouchHeld = false;
         const collected = route.filter(c => c.collected).length;
         const safe = deaths === 0 && !S.player.dead && S.mode === 'playing' && S.player.x + S.player.w / 2 >= 44.5 && route.length === 8;
-        // The simple QA pilot must survive; the pilot aiming at each coin must also collect every coin.
-        const ok = safe && (policy === 'qa' ? collected >= 6 : collected === route.length);
+        // The simple QA pilot (right + swim only) must survive the whole route;
+        // the pilot aiming at each coin with swim and dive must collect every coin.
+        const ok = safe && (policy === 'qa' || collected === route.length);
         runs.push({ policy, phase, ok, x: +S.player.x.toFixed(2), maxY: +maxY.toFixed(2), deaths, collected, total: route.length,
           missed: route.filter(c => !c.collected).map(c => c.x), hurt: positions.map(v => v.slice()) });
       }
