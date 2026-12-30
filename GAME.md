@@ -108,17 +108,18 @@ Le chrono est strict : un temps égal à la cible ne donne pas la médaille.
 - Crochet de test : `window.CamilleFace` avec `state()`, `weights()`, `blinkCount()` et `force(nom, secondes)`. `force` sert seulement aux tests et aux captures du Labo.
 - Vérification : `node tests/verify-camille-expressions.mjs` (aussi `--url <url>` et `--prove-fail`). Montage non versionné : `previews/camille-expressions.png`.
 
-## Zone sous-marine « Récif des lucioles » (phase 1, 29 déc. 2026, local seulement)
+## Zone sous-marine « Récif des lucioles » (29 déc. 2026)
 - Version gelée avant ce changement : https://passcool17.github.io/super-camille-v100/ (commit `a7ead9b`, copie de `33b50e8`, clé de sauvegarde isolée `super_camille_v100_progress_v1`).
 - Ordre de jeu : Aqueduc → Récif des lucioles → Viaduc → Fonderie. Les index internes 0, 1, 2 ne bougent pas ; le récif est l’index interne 3 (`SMR.ZoneOrder`).
 - Sauvegarde : même clé `super_camille_progress_v1`, `version: 2`, 4 emplacements par index interne. Une sauvegarde v1 garde ses médailles ; le récif s’ouvre si l’Aqueduc est terminé ; un Viaduc déjà ouvert reste ouvert. Total 12 médailles.
-- Nage : Saut / Espace = brasse vers le haut (impulsion 6,2 m/s, délai 0,32 s, enchaînée si on tient), gravité lente, descente max 3 m/s, élan horizontal avec traînée. Baisse en l’air fait plonger plus vite. Pose de saut/chute réutilisée.
+- Commandes de nage : Saut (tactile) / Espace (clavier) / bouton A (manette) = brasse vers le haut (impulsion 6,2 m/s, délai 0,32 s, enchaînée si on tient), gravité lente, descente max 3 m/s, élan horizontal avec traînée. Baisse en l’air fait plonger plus vite. Pose de nage (phase 2a) : corps penché vers l’avant, bras et jambes en cycle de brasse quand Camille ne touche pas le fond. La consigne de nage dit « Saut » au tactile, « Bouton A » à la manette, « Espace » au clavier.
 - Parcours : fond de sable, piliers et plateaux de roche, un tunnel, 2 gouffres, 50 pièces, 1 noyau, balise x = 50,5, poteau x = 116. Blocs « ? » champignon et fleur avec le mécanisme d’origine.
 - Créatures originales : poisson (va-et-vient), méduse (monte et descend), calmar (poursuit par à-coups). Contact = `_damagePlayer`. Une boule de feu les élimine.
 - Le noyau du récif compte pour la médaille Collectionneur mais pas dans le compteur de 3 noyaux de la campagne.
-- Médailles : noyau + 35 pièces sur 50 ; chrono 150 s (provisoire : traversée directe sans ennemis en 24,5 s).
-- Musique provisoire : `zone1_aqueduc` (`ZONES[3]`). Crochets phase 2 : `SMR.SeaFX.weather`, `SMR.SeaFX.draw`, événement `player:swim`.
-- Vérification : `node tests/verify-sea.mjs`. Captures : `previews/sea-p1-412x915.png`, `previews/sea-p1-title-915x412.png`.
+- Médailles : Terminer la zone ; Collectionneur = noyau + 35 pièces sur 50 ; Chrono = moins de 80 s (traversée scriptée avec les créatures en 57,7 s, +40 %).
+- Décor phase 2 : fond d’eau derrière le récif avec scintillement en haut, 4 rais de lumière, caustiques au sol, bulles (gerbes à chaque brasse). Créatures repoussées par les rochers, le fond et les plateformes.
+- Musique provisoire : `zone1_aqueduc` (`ZONES[3]`), en attendant une piste Suno. Crochets phase 2 : `SMR.SeaFX.weather`, `SMR.SeaFX.draw`, événement `player:swim`.
+- Vérification : `node tests/verify-sea.mjs` (aussi `--prove-fail`, qui inverse la brasse dans la page servie et doit faire échouer le test). Captures : `previews/sea-p1-412x915.png`, `previews/sea-p1-title-915x412.png`.
 
 ## Prochaines étapes
 1. Validation mobile par `Testeur QA · jeux & apps` (412×915 portrait et 915×412 paysage, directions du pad, textes français, console et réseau).
