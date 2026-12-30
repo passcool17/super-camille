@@ -727,6 +727,14 @@
   };
 
   SMR.State = State;
+  // Play order of the zones. Internal indices 0-2 stay fixed; 3 is the sea zone, played second.
+  SMR.ZoneOrder = {
+    order: [0, 3, 1, 2],
+    sea: 3,
+    boss: 2,
+    pos(i) { const k = this.order.indexOf(i | 0); return k < 0 ? 0 : k; },
+    next(i) { const k = this.pos(i) + 1; return k < this.order.length ? this.order[k] : -1; }
+  };
 
   // ============================================================================
   // 4. SMR.Input — Keyboard, Gamepad & Virtual Touch
@@ -928,8 +936,9 @@
       this.debugTogglePressed = !!_keysJustPressed.F2;
 
       if (_keysJustPressed.Digit1) this.levelWarp = 0;
-      else if (_keysJustPressed.Digit2) this.levelWarp = 1;
-      else if (_keysJustPressed.Digit3) this.levelWarp = 2;
+      else if (_keysJustPressed.Digit2) this.levelWarp = 3;
+      else if (_keysJustPressed.Digit3) this.levelWarp = 1;
+      else if (_keysJustPressed.Digit4) this.levelWarp = 2;
       else this.levelWarp = -1;
 
       _prevJumpHeld = jumpNow;
@@ -1648,7 +1657,7 @@
       State.score = 0;
       State.campaignTime=0;
       State.coins = 0;
-      State.conduitCores = idx; // a chapter start assumes the preceding seals are restored
+      State.conduitCores = idx === 3 ? 1 : idx; // a chapter start assumes the preceding seals are restored
       State.powerState = 0;
       State.combo = 0;
       this.setMode('playing');
@@ -1914,7 +1923,7 @@
     },
 
     teleportToBoss() {
-      const bossLevel = State.levelCount - 1;
+      const bossLevel = SMR.ZoneOrder.boss;
       if (State.levelIndex !== bossLevel || !State.level || State.boss?.defeated || State.mode==='victory') {
         Engine.setMode('playing');
         Engine.loadLevel(bossLevel);
@@ -3616,9 +3625,10 @@
     all: ['brick', 'brick_inner', 'wood', 'bark', 'leaf', 'soil_rock', 'iron', 'steel', 'water', 'cloud', 'author_obsidian'],
     0: ['stone', 'stone_ruin', 'paving', 'brick_wall', 'soil_dry', 'earth_trampled', 'leaf_litter', 'roof_tile', 'coal_glow'],
     1: ['stone_wet', 'paving_wet', 'cliff_limestone', 'plaster_damp', 'roof_tile', 'window_lit', 'shutter_wood', 'soil_dry', 'earth_trampled', 'leaf_litter', 'coal_glow'],
-    2: ['basalt_block', 'heat_cracked', 'basalt_column', 'stone', 'stone_ruin', 'ash_soot', 'cinders', 'coal_glow']
+    2: ['basalt_block', 'heat_cracked', 'basalt_column', 'stone', 'stone_ruin', 'ash_soot', 'cinders', 'coal_glow'],
+    3: ['stone', 'stone_ruin', 'soil_dry', 'earth_trampled', 'leaf_litter']
   };
-  const GROUND_LAYERS = { 0: ['soil_dry', 'earth_trampled', 'leaf_litter'], 1: ['soil_dry', 'earth_trampled', 'leaf_litter'], 2: ['ash_soot', 'cinders', 'ash_soot'] };
+  const GROUND_LAYERS = { 0: ['soil_dry', 'earth_trampled', 'leaf_litter'], 1: ['soil_dry', 'earth_trampled', 'leaf_litter'], 2: ['ash_soot', 'cinders', 'ash_soot'], 3: ['soil_dry', 'earth_trampled', 'leaf_litter'] };
   let _baker = null, _gl = null;
 
   function freeSet(gl, m) {
@@ -3869,7 +3879,7 @@
       if(!_baker || !Textures.baked || S.mode!=='level_clear')return;
       if((this.cooldown-=dt)>0)return;
       this.cooldown=.097;
-      const next=LEVEL_SETS[S.levelIndex+1]||[];
+      const next=LEVEL_SETS[SMR.ZoneOrder.next(S.levelIndex)]||[];
       for(const name of next){
         const m=Textures.materials[name];
         if(m&&!m.albedoTex&&!m.failed){
@@ -15526,9 +15536,9 @@ function plantLevel(idx,L){
  if(!L)return;
  orchard.clear();let before=seed;seed=154631+idx*555;
  if(idx<2){garden(idx,L);penstock(idx,L);plantNight(idx,L);liftStation(idx)}
- else if(typeof foundryGarden==='function')foundryGarden(L);
+ else if(idx===2&&typeof foundryGarden==='function')foundryGarden(L);
  locate(L,idx);
- City.reset(L,idx);
+ City.reset(L,idx===3?0:idx);
  for(let [key,b] of orchard){
   if(!b.list.length)continue;
   // One instanced batch for each species; the renderer culls by sorted chunks.
@@ -19113,6 +19123,15 @@ const quayPlans=[
 const City=SMR.City={
   yards:[],tasks:[],sites:[],targets:[],scars:[],embers:[],posts:[],carriers:[],
   prepare(L,i){
+   if(i===3){
+    // The city machinery expects its yards, lock and hoist. Park them far off-screen for the sea zone.
+    const q0=quayPlans[0],g0=waterGates[0],w0=worksUp[0],o=600,keep=L.collectibles.length;
+    quayPlans[0]=q0.map(a=>[a[0]+o,a[1]+o,a[2],a[3]+o]);
+    waterGates[0]=[g0[0]+o,g0[1]+o,g0[2]+o,g0[3]+o,g0[4]];worksUp[0]=w0+o;
+    try{this.prepare(L,0)}finally{quayPlans[0]=q0;waterGates[0]=g0;worksUp[0]=w0}
+    L.collectibles.length=keep;
+    return L
+   }
    let yards=L.yards=[];
    for(let [lo,hi,back,cargo]of quayPlans[i]){
      let n=yards.length;
@@ -28669,6 +28688,19 @@ void main(){
     const level = State.level;
     const biome = level ? level.biome : (lvlIdx === 0 ? 'meadow' : lvlIdx === 1 ? 'cavern' : 'citadel');
 
+    if (biome === 'sea') {
+      // Sea zone: cool blue water light. Phase 2 hook: SMR.SeaFX.weather(target).
+      _copyPreset(_target, PRESETS.clear);
+      _target.type = 'mist';
+      _target.wetness = 0.35; _target.windX = 0.4; _target.windGustAmp = 0.2;
+      _target.fogDensity = 0.012; M.v3Copy(_target.fogColor, [0.06, 0.32, 0.45]);
+      M.v3Copy(_target.sunColor, [0.55, 0.85, 1.0]); _target.sunIntensity = 2.4;
+      M.v3Copy(_target.ambientSky, [0.18, 0.5, 0.7]); M.v3Copy(_target.ambientGround, [0.08, 0.2, 0.26]);
+      _target.mistMotes = 0.6;
+      if (SMR.SeaFX && SMR.SeaFX.weather) SMR.SeaFX.weather(_target);
+      return;
+    }
+
     if (lvlIdx === 0 || biome === 'meadow') {
       // Level 0: Sunlit Overgrown Aqueduct — golden dewy morning mist clearing to sunbreak past x > 40
       const sunbreak = M.smoothstep(40, 96, refX);
@@ -31637,7 +31669,7 @@ void main(){vec3 c;if(uGlow==1){float d=length(vQ*vec2(1.,1.15));vec2 q=vQ*vec2(
  SMR.Events.on('brick:fractured',e=>load(e,.55));
  reset();
  W.drawSilt=function(gl,px){
-  if(!program||!S.level)return;
+  if(!program||!S.level||S.level.underwater)return;
   let u=W.use(gl,program),zone=S.levelIndex,cam=S.camera;
   const n=Math.round(W.quality()*(zone===0?758:zone===1?419:1213));
   gl.uniform3fv(u.uAt,cam.target);gl.uniform1i(u.uZone,zone);
@@ -32695,6 +32727,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
   Engine.registerSystem('tactile', 61, {
     onLevelLoad(i, level) {
       seeding.length=0;
+      if (level && level.underwater) { L = null; chains.length = 0; birds.length = 0; for (const o of loose) o.on = false; return; }
       L = level; li = i; chains.length = 0; if (!level) return; camX = level.spawn[0]; damp = 0; for (const w of wakes) w.age = 9; for (const m of marks) m.age = 1e9;
       if (old) { for (const c of old) makeChain({ anchor: c.anchor, links: c.links, linkLen: c.linkLen, hasLantern: c.hasLantern, lanternStyle: c.lanternStyle, lanternColor: c.lanternColor, lanternIntensity: c.lanternIntensity, lanternRadius: c.lanternRadius }); old.length = 0; }
       if (tufts) tufts.length = 0;   // 07_*'s big single tufts give way to the real cover
@@ -33784,7 +33817,90 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     };
   }
 
-  const BUILDERS = [buildLevel0, buildLevel1, buildLevel2];
+  // ============================================================================
+  // 4b. LEVEL 3 — "Firefly Reef" (sea / underwater, ~120m). Played 2nd via SMR.ZoneOrder.
+  // ============================================================================
+  function buildLevel3() {
+    const floor = (id, x, w, top) => makeSolid('l3_' + id, x, top - 6, w, 6, 'soil_dry', { d: 3.4, mossBoost: 0 });
+    const rock = (id, x, y, w, h) => makeSolid('l3_' + id, x, y, w, h, 'rock_dark', { d: 3.0, mossBoost: 0.2 });
+    const solids = [
+      floor('g0', -4, 40, 2),
+      floor('g1', 40, 34, 2),
+      floor('g2', 78, 52, 2),
+      rock('r0', 18, 2, 2.2, 2.4),
+      rock('r1', 28, 2, 2.6, 3.6),
+      rock('s0', 44, 6.2, 5, 0.9),
+      rock('s1', 53, 8.6, 4.5, 0.9),
+      rock('t0', 62, 7.0, 9, 1.4),
+      rock('r2', 84, 2, 2.4, 3.0),
+      rock('s2', 90, 6.6, 5, 0.9),
+      rock('r3', 99, 2, 2.4, 2.2),
+      rock('s3', 104, 5.6, 4, 0.8)
+    ];
+    const hazards = [
+      makeHazard('l3_pit0', 36, -5.5, 4, 1.5, 'pit'),
+      makeHazard('l3_pit1', 74, -5.5, 4, 1.5, 'pit')
+    ];
+    const questionBlocks = [
+      makeQuestion('l3_q0', 12, 5.4, 'mushroom'),
+      makeQuestion('l3_q1', 58, 5.2, 'flower')
+    ];
+    const collectibles = [];
+    addCoinRow(collectibles, 'l3_c0', 6, 3.6, 4, 1.2);
+    addCoinArc(collectibles, 'l3_c1', 17.2, 21, 5.4, 1.0, 4);
+    addCoinArc(collectibles, 'l3_c2', 27, 31.6, 6.6, 1.0, 4);
+    addCoinArc(collectibles, 'l3_c3', 36.2, 39.8, 4.2, 1.2, 4);
+    addCoinRow(collectibles, 'l3_c4', 44.8, 8.0, 4, 1.15);
+    addCoinRow(collectibles, 'l3_c5', 53.6, 10.4, 4, 1.1);
+    addCoinRow(collectibles, 'l3_c6', 63, 4.4, 6, 1.4);
+    addCoinArc(collectibles, 'l3_c7', 74.2, 77.8, 4.2, 1.2, 4);
+    addCoinArc(collectibles, 'l3_c8', 83.2, 87.2, 6.0, 1.0, 4);
+    addCoinRow(collectibles, 'l3_c9', 90.8, 8.4, 4, 1.15);
+    addCoinArc(collectibles, 'l3_c10', 98.2, 102.2, 5.2, 1.0, 4);
+    addCoinRow(collectibles, 'l3_c11', 104.6, 7.4, 4, 1.0);
+    collectibles.push(makeCore('l3_core', 109.5, 6.5));
+    return {
+      index: 3,
+      name: 'Récif des lucioles',
+      subtitle: 'Zone 1-2 · Firefly Reef',
+      biome: 'sea',
+      underwater: true,
+      water: [],
+      lava: false,
+      defaultWeather: 'clear',
+      bounds: { minX: -4, maxX: 130, minY: -6, maxY: 20 },
+      seaCeiling: 12.5,
+      spawn: [3.0, 2.5, 0],
+      checkpoint: { pos: [50.5, 2.0, 0], activated: false },
+      goal: { pos: [116.0, 2.0, 0], height: 9.5, reached: false, flagY: 9.0 },
+      bossArena: null,
+      solids: solids,
+      destructibles: [],
+      questionBlocks: questionBlocks,
+      pipes: [],
+      platforms: [],
+      hazards: hazards,
+      collectibles: collectibles,
+      enemySpawns: [],
+      seaSpawns: [
+        { kind: 'fish', x: 24, y: 4.2, min: 21, max: 27 },
+        { kind: 'jelly', x: 33, y: 5.0, amp: 1.8 },
+        { kind: 'fish', x: 38, y: 6.5, min: 35, max: 41 },
+        { kind: 'jelly', x: 42.5, y: 5.5, amp: 2.0 },
+        { kind: 'squid', x: 56, y: 5.0 },
+        { kind: 'fish', x: 66, y: 5.6, min: 62.5, max: 70.5 },
+        { kind: 'jelly', x: 76, y: 6.0, amp: 1.6 },
+        { kind: 'fish', x: 81, y: 4.0, min: 79, max: 83.5 },
+        { kind: 'squid', x: 88, y: 7.0 },
+        { kind: 'jelly', x: 97, y: 5.5, amp: 2.0 },
+        { kind: 'fish', x: 106, y: 3.8, min: 102.5, max: 109 }
+      ],
+      springMushrooms: [],
+      props: []
+    };
+  }
+
+  const BUILDERS = [buildLevel0, buildLevel1, buildLevel2, buildLevel3];
 
   function buildLevel(idx) {
     const safeIdx = M.clamp((idx | 0), 0, BUILDERS.length - 1);
@@ -33898,6 +34014,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       }
 
       _resetDrawItem();
+      if (level.underwater) { const sand = s.material === 'soil_dry'; _tint[0] = sand ? 1.1 : 0.6; _tint[1] = sand ? 1.0 : 0.85; _tint[2] = sand ? 0.8 : 1.0; }
       if (level.index === 0 && !s.edged) { _tint[0] = 0.93; _tint[1] = 0.86; _tint[2] = 0.73; }   // same warm stone as the start of the level
       _drawItem.mossBoost = s.mossBoost || 0;
       if (s.uvScale) {
@@ -34958,10 +35075,44 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     lantern(15, 2, -1.35, PI, 0.9); lantern(47, 2, -1.35, 0, 0.9);
   }
 
+  // Sea zone dressing: a few instanced families only.
+  function setSea(L) {
+    const top = x => { for (const s of L.solids) if (s.id.startsWith('l3_g') && x >= s.x && x <= s.x + s.w) return s.y + s.h; return -8; };
+    const sand = { t: [1.05, 0.95, 0.78], sh: false, v: 0.05 };
+    const reef = { t: [0.55, 0.8, 0.95], sh: false, v: 0.12 };
+    const coral = [{ t: [1.3, 0.45, 0.55], sh: false, v: 0.1, em: 0.15 }, { t: [1.3, 0.8, 0.3], sh: false, v: 0.1, em: 0.15 }, { t: [0.75, 0.5, 1.3], sh: false, v: 0.1, em: 0.15 }];
+    const weed = { t: [0.3, 0.95, 0.55], sh: false, v: 0.15, sway: 0.08 };
+    const glow = { t: [0.4, 1.0, 1.1], sh: false, v: 0, em: 2.2 };
+    for (let x = -12; x < 144; x += 24) put('box', 'soil_dry', x + 12, -1.2, -14, [24, 6, 24], 0, sand);
+    for (let x = -10; x < 142; x += r.range(3, 6)) {
+      const s = r.range(2.5, 6);
+      put('rock_boulder', 'rock_dark', x, 1.5 + s * 0.2, r.range(-16, -9), [s * 1.4, s * 1.2, s], r.range(0, 6.28), reef);
+    }
+    for (let x = -2; x < 128; x += r.range(1.6, 3.2)) {
+      const y = top(x); if (y < 0) continue;
+      const z = r.range(-5.5, -2.2), c = coral[Math.floor(r.range(0, 3)) % 3];
+      for (let k = 0; k < 3; k++) {
+        const h = r.range(0.7, 1.8);
+        put('cone', 'fabric', x + (k - 1) * 0.35, y + h * 0.5 - 0.05, z + r.range(-0.3, 0.3), [0.35, h, 0.35], 0, Object.assign({ rz: (k - 1) * -0.35 }, c));
+      }
+      const wx = x + 0.9, wz = r.range(-4, -1.9), wh = r.range(1.6, 3.6);
+      if (top(wx) > 0) put('cone', 'fabric', wx, y + wh * 0.5 - 0.05, wz, [0.28, wh, 0.12], 0, weed);
+    }
+    for (const s of L.solids) {
+      if (!/^l3_[rst]/.test(s.id)) continue;
+      for (let x = s.x + 0.4; x < s.x + s.w - 0.2; x += 0.9) put('rock_boulder', 'fabric', x, s.y + s.h + 0.05, -0.9, [0.6, 0.35, 0.6], x, coral[Math.floor(x) % 3]);
+    }
+    for (let x = 4; x < 126; x += 7) {
+      const y = r.range(4, 11), z = r.range(-7, -3);
+      put('sphere', 'fabric', x, y, z, 0.16, 0, glow);
+      if (x % 21 === 4) lamp(x, y, z + 1, CYAN, 1.2, 8, 0.08);
+    }
+  }
+
   // ==========================================================================
   // 8. System
   // ==========================================================================
-  const BUILD = [set0, set1, set2], near = [];
+  const BUILD = [set0, set1, set2, setSea], near = [];
   const byDist = (a, b) => a.d - b.d;
   Engine.registerSystem('setDressing', 71, {
     onLevelLoad(idx, L) { if (!L || !BUILD[L.index]) return; li = L.index; G = new Map(); lamps = []; r = M.SeededRNG(0x5e70 + li * 77); BUILD[li](L); hangers(L); absorb(L); flush(); registerLights(L);  },
@@ -35599,6 +35750,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
 
     // Spawn player
     State.player = _createPlayer(level.spawn);
+    _spawnSea(level);
 
     // Spawn enemies & boss from level.enemySpawns
     let bossSpawn = null;
@@ -36093,6 +36245,41 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
   }
 
 
+  // ---- Sea zone swimming (phase 1) ----
+  const SWIM = { speed: 4.6, fast: 6.2, accel: 9.5, drag: 3.2, gravity: -7.5, sink: -3.0, stroke: 6.2, cooldown: 0.32 };
+  function _swimTravel(p, move, run, dt) {
+    p.hurtLock = Math.max(0, (p.hurtLock || 0) - dt);
+    const before = p.vx;
+    if (move) {
+      p.facing = Math.sign(move);
+      motor(p, move * (run ? SWIM.fast : SWIM.speed), SWIM.accel, 30, dt);
+    } else {
+      p.motor = 0;
+      p.vx -= Math.sign(p.vx) * Math.min(Math.abs(p.vx), SWIM.drag * dt);
+    }
+    p.loadX = M.damp(p.loadX || 0, (p.vx - before) / dt, 29, dt);
+    p.slip = 0;
+    return false;
+  }
+  function _swimStroke(p, lvl, dt) {
+    p.swimCd = Math.max(0, (p.swimCd || 0) - dt);
+    p.jumpCut = 0; p.heelTime = 0; p.jumpSpin = 0; p.spinner = 0;
+    const want = p.jumpBufferTimer > 0 || Input.jumpHeld;
+    if (want && p.swimCd <= 0 && p.y < lvl.seaCeiling - 0.2) {
+      p.vy = Math.max(p.vy, SWIM.stroke);
+      p.swimCd = SWIM.cooldown;
+      p.jumpBufferTimer = 0;
+      p.coyoteTimer = 0;
+      p.grounded = false;
+      p.onPlatform = null;
+      p.swimStrokes = (p.swimStrokes || 0) + 1;
+      Events.emit('player:swim', { pos: [p.x + p.w * 0.5, p.y + p.h * 0.5, p.z || 0] });
+    }
+    const dive = Input.crouchHeld && !p.grounded;
+    p.vy = Math.max(dive ? -4.6 : SWIM.sink, p.vy + (dive ? SWIM.gravity * 1.8 : SWIM.gravity) * dt);
+    if (p.y >= lvl.seaCeiling && p.vy > 0) p.vy = 0;
+  }
+
   function _updatePlayer(dt) {
     const p=State.player;
     if(!p||!State.level)return;
@@ -36142,7 +36329,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     const moveX = Math.abs(Input.moveX) > 0.08 ? M.clamp(Input.moveX, -1, 1) : 0;
     const wantSprint = !!Input.sprintHeld;
     _articulate(p,dt);
-    const wantCrouch = !!Input.crouchHeld && p.grounded;
+    const wantCrouch = !!Input.crouchHeld && p.grounded && !lvl.underwater;
 
     p.crouch = wantCrouch;
     _syncPlayerDimensions(p, !wantCrouch);
@@ -36150,7 +36337,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     p.sprinting = wantSprint && Math.abs(p.vx) > WALK_MAX_SPEED * 0.72 && !p.crouch;
 
     SMR.City.walk(p,dt,moveX,traction,Input);
-    const isSkidding=travel(p,moveX,wantSprint,traction,grip,wetness,dt);
+    const isSkidding=lvl.underwater?_swimTravel(p,moveX,wantSprint,dt):travel(p,moveX,wantSprint,traction,grip,wetness,dt);
 
     // Keep a short sample of the last support for a late edge jump.
     p.inherited=Math.max(0,(p.inherited||0)-dt);
@@ -36172,6 +36359,8 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       p.jumpBufferTimer = Math.max(0, p.jumpBufferTimer - dt);
     }
 
+    if (lvl.underwater) _swimStroke(p, lvl, dt);
+    else {
     // Execute buffered / coyote jump!
     if (!p.springPad && p.jumpBufferTimer > 0 && p.coyoteTimer > 0) {
       const runBonus = Math.min(JUMP_SPRINT_BONUS, Math.abs(p.vx) * 0.06);
@@ -36218,6 +36407,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     const grav=M.lerp(baseG,GRAVITY_APEX,apex)*(p.jumpCoast>0?.92:1);
     p.vy = Math.max(MAX_FALL_SPEED, p.vy + grav * dt);
     _heelDrive(p,dt,edges);
+    }
 
     // Thermal Ember Fireball shooting!
     p.throwTime=Math.max(0,(p.throwTime||0)-dt);
@@ -36796,7 +36986,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       Engine.triggerHitstop(0.035);
       Events.emit('player:power', { from: prev, to: State.powerState, pos: pos });
     } else if (c.type === 'core') {
-      State.conduitCores = Math.min(3, Math.max(State.conduitCores, State.levelIndex + 1)); // one core per zone, also after a restart
+      if (State.levelIndex !== 3) State.conduitCores = Math.min(3, Math.max(State.conduitCores, State.levelIndex + 1)); // one core per zone, also after a restart
       _burst('seal_open',pos,34,{speed:5.36});
       _addCoins(0, pos, 'core');
       _addShake(0.28);
@@ -36820,7 +37010,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     // 1. Checkpoint activation
     if (lvl.checkpoint && !lvl.checkpoint.activated && lvl.checkpoint.pos) {
       const cp = lvl.checkpoint.pos;
-      if (Math.abs(px - cp[0]) < 1.35 && py - cp[1] > -2.6 && py - cp[1] < 7.0) { // a high jump over the beacon counts too
+      if (Math.abs(px - cp[0]) < 1.35 && py - cp[1] > -2.6 && py - cp[1] < (lvl.underwater ? 14 : 7.0)) { // a high jump over the beacon counts too
         lvl.checkpoint.activated = true;
         State.score += 500;
         if (State.powerState === 0) {
@@ -36839,7 +37029,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       const gp = lvl.goal.pos;
       const goalH = lvl.goal.height || 10.0;
       const inGoalX = Math.abs(px - gp[0]) < 1.15;
-      const inGoalY = p.y >= gp[1] - 0.5 && p.y <= gp[1] + goalH + 1.2;
+      const inGoalY = p.y >= gp[1] - 0.5 && (lvl.underwater || p.y <= gp[1] + goalH + 1.2);
 
       if (inGoalX && inGoalY) {
         if (lvl.bossArena) {
@@ -36857,7 +37047,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
           _levelClearStartFlagY = lvl.goal.flagY !== undefined ? lvl.goal.flagY : (gp[1] + goalH - 0.8);
 
           State.score += 1000 + _levelClearBonus;
-          State.conduitCores = Math.min(3, Math.max(State.conduitCores, State.levelIndex + 1));
+          if (State.levelIndex !== 3) State.conduitCores = Math.min(3, Math.max(State.conduitCores, State.levelIndex + 1));
 
           p.vx = 0;
           p.vy = 0;
@@ -38168,6 +38358,104 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     Engine.addDynamicLight([arena.bridgeXMax - 4, fy - 1.4, 1.8], [1.0, 0.34, 0.08], heat, 8.5);
   }
 
+  // ---- Sea zone creatures: fish, jelly, squid ----
+  const _sea = [];
+  function _spawnSea(level) {
+    _sea.length = 0;
+    if (!level || !level.seaSpawns) return;
+    level.seaSpawns.forEach((s, i) => {
+      _sea.push({ kind: s.kind, x: s.x, y: s.y, hx: s.x, hy: s.y, min: s.min || s.x - 4, max: s.max || s.x + 4,
+        amp: s.amp || 1.5, vx: s.kind === 'fish' ? -1.8 : 0, vy: 0, t: i * 0.73, burst: 0.6, alive: true, r: s.kind === 'fish' ? 0.5 : 0.55 });
+    });
+  }
+  function _updateSea(dt) {
+    const p = State.player;
+    if (!_sea.length || !p) return;
+    const px = p.x + p.w * 0.5, py = p.y + p.h * 0.5;
+    for (const e of _sea) {
+      if (!e.alive) continue;
+      e.t += dt;
+      if (e.kind === 'fish') {
+        e.x += e.vx * dt;
+        if (e.x < e.min) { e.x = e.min; e.vx = Math.abs(e.vx); }
+        if (e.x > e.max) { e.x = e.max; e.vx = -Math.abs(e.vx); }
+        e.y = e.hy + Math.sin(e.t * 2) * 0.15;
+      } else if (e.kind === 'jelly') {
+        e.y = e.hy + Math.sin(e.t * 1.3) * e.amp;
+        e.x = e.hx + Math.sin(e.t * 0.5) * 0.4;
+      } else {
+        e.burst -= dt;
+        const dx = px - e.x, dy = py - e.y, d = Math.hypot(dx, dy) || 1;
+        if (e.burst <= 0) {
+          e.burst = 1.6;
+          const chase = d < 10 && !p.dead;
+          const tx = chase ? dx : e.hx - e.x, ty = chase ? dy : e.hy - e.y, td = Math.hypot(tx, ty) || 1;
+          const sp = chase ? 5.2 : Math.min(2.5, td);
+          e.vx = tx / td * sp; e.vy = ty / td * sp;
+        }
+        const k = Math.exp(-dt * 2.2);
+        e.vx *= k; e.vy *= k;
+        e.x = M.clamp(e.x + e.vx * dt, e.hx - 9, e.hx + 9);
+        e.y = M.clamp(e.y + e.vy * dt, 2.8, 11.5);
+      }
+      for (const pr of State.projectiles) {
+        if (pr && pr.active && pr.type === 'fireball' && Math.hypot(pr.x - e.x, pr.y - e.y) < e.r + 0.3) {
+          e.alive = false; _explodeFireball(pr); State.score += 200;
+          _burst('coin_glint', [e.x, e.y, 0], 10, { speed: 3.5, scale: 0.9 });
+          break;
+        }
+      }
+      if (!e.alive || p.dead) continue;
+      const cx = M.clamp(e.x, p.x, p.x + p.w), cy = M.clamp(e.y, p.y, p.y + p.h);
+      if (Math.abs(p.z || 0) < 0.8 && Math.hypot(e.x - cx, e.y - cy) < e.r * 0.8) _damagePlayer(px < e.x ? -1 : 1);
+    }
+  }
+  function _seaBatch(mesh, material, cap, em) {
+    return { mesh, material, cap, count: 0, castShadow: false, emissiveBoost: em || 0,
+      mats: new Float32Array(cap * 16), tints: new Float32Array(cap * 4) };
+  }
+  const _seaBody = _seaBatch('sphere', 'fabric', 96, 0.25);
+  const _seaFin = _seaBatch('cone', 'fabric', 96, 0.25);
+  const _seaEye = _seaBatch('sphere', 'pipe_inner', 32, 0);
+  function _seaPut(b, x, y, z, rz, sx, sy, sz, c) {
+    if (b.count >= b.cap) return;
+    const i = b.count++;
+    M.quatFromEuler(0, 0, rz, _qScratch);
+    _posScratch[0] = x; _posScratch[1] = y; _posScratch[2] = z;
+    _scaleScratch[0] = sx; _scaleScratch[1] = sy; _scaleScratch[2] = sz;
+    M.mat4TRS(_mScratch, _posScratch, _qScratch, _scaleScratch);
+    b.mats.set(_mScratch, i * 16);
+    b.tints[i * 4] = c[0]; b.tints[i * 4 + 1] = c[1]; b.tints[i * 4 + 2] = c[2]; b.tints[i * 4 + 3] = 1;
+  }
+  const SEA_FISH = [1.4, 0.65, 0.2], SEA_JELLY = [1.2, 0.55, 1.3], SEA_SQUID = [0.95, 0.35, 0.45], SEA_EYE = [0.1, 0.1, 0.1];
+  function _drawSea(t) {
+    if (!_sea.length) return;
+    _seaBody.count = _seaFin.count = _seaEye.count = 0;
+    const camX = State.camera.target[0];
+    for (const e of _sea) {
+      if (!e.alive || Math.abs(e.x - camX) > 24) continue;
+      if (e.kind === 'fish') {
+        const d = e.vx < 0 ? -1 : 1, w = Math.sin(t * 10 + e.hx) * 0.25;
+        _seaPut(_seaBody, e.x, e.y, 0, 0, 1.1, 0.6, 0.45, SEA_FISH);
+        _seaPut(_seaFin, e.x - d * 0.7, e.y, 0, d * Math.PI * 0.5 + w, 0.55, 0.5, 0.12, SEA_FISH);
+        _seaPut(_seaFin, e.x, e.y + 0.32, 0, 0, 0.35, 0.3, 0.08, SEA_FISH);
+        _seaPut(_seaEye, e.x + d * 0.3, e.y + 0.08, 0.2, 0, 0.1, 0.1, 0.1, SEA_EYE);
+      } else if (e.kind === 'jelly') {
+        const s = 1 + Math.sin(t * 4 + e.hx) * 0.08;
+        _seaPut(_seaBody, e.x, e.y + 0.15, 0, 0, 1.0 * s, 0.7 / s, 1.0 * s, SEA_JELLY);
+        for (let k = -1; k <= 1; k++) _seaPut(_seaFin, e.x + k * 0.25, e.y - 0.45, 0, Math.PI + Math.sin(t * 3 + k) * 0.15, 0.14, 0.8, 0.14, SEA_JELLY);
+      } else {
+        const a = Math.atan2(e.vy, e.vx) - Math.PI * 0.5;
+        const ux = -Math.sin(a), uy = Math.cos(a);
+        _seaPut(_seaBody, e.x, e.y, 0, a, 0.7, 1.1, 0.7, SEA_SQUID);
+        _seaPut(_seaFin, e.x + ux * 0.6, e.y + uy * 0.6, 0, a, 0.55, 0.5, 0.55, SEA_SQUID);
+        for (let k = -1; k <= 1; k++) _seaPut(_seaFin, e.x - ux * 0.7 + uy * k * 0.2, e.y - uy * 0.7 - ux * k * 0.2, 0, a + Math.PI, 0.16, 0.7, 0.16, SEA_SQUID);
+        _seaPut(_seaEye, e.x + 0.12, e.y - 0.1, 0.33, 0, 0.12, 0.12, 0.1, SEA_EYE);
+      }
+    }
+    for (const b of [_seaBody, _seaFin, _seaEye]) if (b.count) Engine.pushInstances(b);
+  }
+
   function _submitRender(alpha) {
     if (SMR.Motion) SMR.Motion.blend(alpha);
     const t = State.time || 0;
@@ -38198,6 +38486,9 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
         meshes.drawSpark(e,t);
       }
     }
+
+    _drawSea(t);
+    if (lvl && lvl.underwater && SMR.SeaFX && SMR.SeaFX.draw) SMR.SeaFX.draw(lvl, t, alpha);
 
     // 3. Defeated enemy spinout carcasses
     for (let i = 0; i < _spinouts.length; i++) {
@@ -38320,6 +38611,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       _updatePlayer(dt);
       _updateCollectibles(dt);
       _updateEnemies(dt);
+      _updateSea(dt);
       _updateBoss(dt);
       _updateProjectiles(dt);
       _updateCheckpointsAndGoal(dt);
@@ -38337,6 +38629,8 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       return e;
     },
     damagePlayer: _damagePlayer,
+    getSeaCreatures: function () { return _sea; },
+    swimTuning: SWIM,
     killPlayer: _killPlayer,
     damageBoss: _damageBoss,
     triggerBossDefeat: _triggerBossDefeat,
@@ -38358,6 +38652,8 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
   };
 
   SMR.Gameplay = Gameplay;
+  // Phase 2 hooks for sea visuals (caustics, light shafts, bubbles): weather(target), draw(level, t, alpha).
+  SMR.SeaFX = SMR.SeaFX || { weather: null, draw: null };
 
   if (Engine && typeof Engine.registerSystem === 'function') {
     Engine.registerSystem('gameplay', 80, gameplaySystem);
@@ -39912,17 +40208,19 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     soundToggle: 'Activer ou couper le son',
     soundTurnOn: 'Activer le son',
     soundMute: 'Couper le son',
-    zones: ['Aqueduc', 'Viaduc', 'Fonderie'],
-    chapters: ['Aqueduc ensoleillé', 'Viaduc de calcaire', 'Fonderie d’obsidienne'],
+    zones: ['Aqueduc', 'Viaduc', 'Fonderie', 'Récif'],
+    chapters: ['Aqueduc ensoleillé', 'Viaduc de calcaire', 'Fonderie d’obsidienne', 'Récif des lucioles'],
     storyOpen: [
       'Suis les pièces jusqu’au premier noyau du conduit.',
       'Traverse la gorge glissante de pluie pour prendre le deuxième noyau.',
-      'Brise le pont de Brise-Fourneau pour libérer le dernier noyau.'
+      'Brise le pont de Brise-Fourneau pour libérer le dernier noyau.',
+      'Nage à travers le récif. Appuie sur Saut pour remonter.'
     ],
     storyClear: [
-      'Un noyau est récupéré. Le prochain se trouve passé l’orage, de l’autre côté de la gorge.',
+      'Un noyau est récupéré. Le chemin continue sous l’eau, à travers le récif.',
       'Deux noyaux sont récupérés. Le dernier est dans la fonderie, derrière Brise-Fourneau.',
-      'Les trois noyaux sont récupérés.'
+      'Les trois noyaux sont récupérés.',
+      'Le récif est traversé. Le prochain noyau se trouve passé l’orage, de l’autre côté de la gorge.'
     ],
     zone: 'Zone ',
     powers: ['', 'Super mycélium', 'Braise thermique'],
@@ -40041,7 +40339,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
        <nav class="cc-chapters" aria-label="Commencer à une zone">
         <div class="cc-divider">Choix de la zone</div>
         <div class="cc-jumps">
-        ${I18N.zones.map((s,i)=>`<button data-start-zone="${i}" aria-label="Jouer la zone ${i+1} : ${s}"><span>0${i+1}</span>${s}</button>`).join('')}
+        ${SMR.ZoneOrder.order.map((i,k)=>`<button data-start-zone="${i}" aria-label="Jouer la zone ${k+1} : ${I18N.zones[i]}"><span>0${k+1}</span>${I18N.zones[i]}</button>`).join('')}
         </div>
        </nav>
       </div>
@@ -40894,7 +41192,8 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     ['flame', 2, function () { return _fight() && _bs('fire_charge', 'breath'); }, function () { return _seen.flames >= 2; }, 'Surveille sa gueule. Saute par-dessus le feu.', 0, 60],
     ['axe', 2, function () { return _fight() && (State.boss.phase === 3 || _seen.fightTime > 40 || (SMR.Gameplay && SMR.Gameplay.getBossDeaths && SMR.Gameplay.getBossDeaths() > 0)); }, function () { return !State.boss || State.boss.defeated; }, 'Il y a un autre moyen : passe sous lui quand il bondit, jusqu’à la hache de laiton de l’autre côté. Elle fait tomber le pont.', 0, 9],
     ['move', -1, function () { return _px() < 6; }, function () { return _px() > 6.5; }, 'Va à droite avec <b>D</b> ou <b>&rarr;</b>', 'Tiens <b>&rarr;</b> pour aller à droite.', 60],
-    ['jump', -1, function () { return _px() < 24; }, function () { return _seen.jumped; }, '<b>Espace</b> pour sauter. Tiens-le pour sauter plus haut.', '<b>Saut</b> : touche pour un petit saut, tiens pour aller plus haut.', 60],
+    ['swim', 3, function () { return _px() < 24; }, function () { return (State.player.swimStrokes || 0) > 1; }, '<b>Espace</b> pour nager vers le haut. Tiens-le pour enchaîner les brasses.', '<b>Saut</b> pour nager vers le haut. Tiens-le pour enchaîner les brasses.', 60],
+    ['jump', -1, function () { return State.levelIndex !== 3 && _px() < 24; }, function () { return _seen.jumped; }, '<b>Espace</b> pour sauter. Tiens-le pour sauter plus haut.', '<b>Saut</b> : touche pour un petit saut, tiens pour aller plus haut.', 60],
     ['stomp', -1, function () { return _ahead(State.enemies, 8, function (e) { return e.alive && e.type !== 'podoboo'; }); }, function () { return _seen.stomped; }, 'Écrase les ennemis en leur tombant sur la tête.', 0, 9],
     ['block', -1, function () { return _ahead(State.level.questionBlocks, 4, function (b) { return !b.spent&&b.y>State.player.y+.31; }); }, function () { return _seen.bumped; }, 'Saute sous un bloc doré pour le frapper.', 0, 9],
     ['gap', 0, function () { return _px() > 31.5 && _px() < 35; }, function () { return _px() > 37.5; }, 'Une chute coûte une vie. Tiens <b>Maj</b> pour courir plus vite et sauter plus loin.', 'Pour aller loin, tiens <b>Cours</b> et glisse vers le haut pour sauter.', 12],
@@ -41252,8 +41551,8 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     const score = State.score || 0;
     const timeStr = _formatTime(State.campaignTime||State.levelTime||0);
     const lvlName = (State.level && State.level.name) || (I18N.zone + ((State.levelIndex || 0) + 1));
-    const nextIdx = (State.levelIndex || 0) + 1;
-    const hasNext = nextIdx < (State.levelCount || 3);
+    const nextIdx = SMR.ZoneOrder.next(State.levelIndex || 0);
+    const hasNext = nextIdx >= 0;
 
     const statsGrid =
       '<div class="smr-modal-grid">' +
@@ -41279,7 +41578,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     } else if (mode === 'level_clear') {
       html =
         '<div class="smr-modal-tag gold">' + CHAPTER_NAMES[State.levelIndex] + ' · terminée</div>' +
-        '<h2 class="smr-modal-title">Noyau ' + Math.max(1, cores) + ' sur 3</h2>' +
+        '<h2 class="smr-modal-title">' + (State.levelIndex === 3 ? 'Récif traversé' : 'Noyau ' + Math.max(1, cores) + ' sur 3') + '</h2>' +
         '<p class="smr-modal-sub">' + (STORY_CLEAR[State.levelIndex || 0]) + '</p>' +
         statsGrid +
         '<div class="smr-modal-actions">' +
@@ -41326,7 +41625,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       State.powerState = 0;
       Engine.restartLevel();
     } else if (act === 'next') {
-      const nextIdx = Math.min((State.levelCount || 3) - 1, (State.levelIndex || 0) + 1);
+      const nextIdx = Math.max(0, SMR.ZoneOrder.next(State.levelIndex || 0));
       Engine.setMode('playing');
       Engine.loadLevel(nextIdx);
     } else if (act === 'victory') {
@@ -41519,8 +41818,9 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
           '<div class="smr-lab-lbl"><span>Aller à une scène</span></div>' +
           '<div class="smr-seg-grid two">' +
             '<button class="smr-chip" data-warp="0">Zone 1 · Aqueduc</button>' +
-            '<button class="smr-chip" data-warp="1">Zone 2 · Viaduc</button>' +
-            '<button class="smr-chip" data-warp="2">Zone 3 · Fonderie</button>' +
+            '<button class="smr-chip" data-warp="3">Zone 2 · Récif</button>' +
+            '<button class="smr-chip" data-warp="1">Zone 3 · Viaduc</button>' +
+            '<button class="smr-chip" data-warp="2">Zone 4 · Fonderie</button>' +
             '<button class="smr-chip accent" id="smr-warp-boss">Arène du boss</button>' +
           '</div>' +
           '<button class="smr-chip accent" id="smr-btn-fracture" style="width:100%; margin-top:6px;">Démo de maçonnerie cassable</button>' +
@@ -42004,7 +42304,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       _zoneTimer = 0;
       _els.zoneCard.classList.add('smr-hidden');
       if (State.mode !== 'title' && State.level) {
-        _els.zoneSub.textContent = 'Zone 0' + (idx + 1);
+        _els.zoneSub.textContent = 'Zone 0' + (SMR.ZoneOrder.pos(idx) + 1);
         _els.zoneName.textContent = CHAPTER_NAMES[idx] || State.level.name;
         _els.zoneStory.textContent = STORY_OPEN[idx] || '';
         _zoneTimer = 3.65;
@@ -42022,7 +42322,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       AudioSynth.playCoinCollected(data);
       if (data && data.type === 'core') {
         const count = Math.min(3, State.conduitCores || 1);
-        _showToast('Noyau ' + count + ' sur 3 récupéré', 3.5);
+        _showToast(State.levelIndex === 3 ? 'Noyau du récif récupéré' : 'Noyau ' + count + ' sur 3 récupéré', 3.5);
       }
     });
     Events.on('player:power', function (data) {
@@ -42328,7 +42628,8 @@ window.addEventListener('DOMContentLoaded', () => {
 (function(){
   var BASE='./assets/music/', VER='?v=suno1';
   var LOOP={menu_titre:true,zone1_aqueduc:true,zone2_viaduc:true,zone3_fonderie:true,reussite_victoire:false,echec_defaite:false};
-  var ZONES=['zone1_aqueduc','zone2_viaduc','zone3_fonderie'];
+  // ZONES[3] = sea zone placeholder until its own Suno track arrives.
+  var ZONES=['zone1_aqueduc','zone2_viaduc','zone3_fonderie','zone1_aqueduc'];
   var VOL=0.39, DUCK=0.18, FADE=0.5;
   var els={}, gains={}, cur=null, gesture=false, hidden=false, lastMode=null, oneShotFor=null;
   function S(){ try{ return window.SMR && SMR.State; }catch(e){ return null; } }
@@ -42345,7 +42646,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if(m==='gameover') return 'echec_defaite';
     if(m==='victory'||m==='level_clear') return 'reussite_victoire';
     if(m==='title') return 'menu_titre';
-    return ZONES[Math.max(0,Math.min(2,s.levelIndex|0))];
+    return ZONES[Math.max(0,Math.min(ZONES.length-1,s.levelIndex|0))];
   }
   function pausedGame(){ var s=S(); return !!(s && s.mode==='paused'); }
   function shouldPlay(){ return gesture && !muted() && !hidden && !pausedGame(); }
@@ -42415,8 +42716,11 @@ window.addEventListener('DOMContentLoaded', () => {
 (function () {
   'use strict';
   var KEY = 'super_camille_progress_v1';
-  var ZONE_NAMES = ['Aqueduc ensoleillé', 'Viaduc de calcaire', 'Fonderie d’obsidienne'];
-  var SHORT = ['Aqueduc', 'Viaduc', 'Fonderie'];
+  // Zones are stored by internal index: 0 aqueduct, 1 viaduct, 2 foundry, 3 sea (played 2nd).
+  var ZONE_NAMES = ['Aqueduc ensoleillé', 'Viaduc de calcaire', 'Fonderie d’obsidienne', 'Récif des lucioles'];
+  var SHORT = ['Aqueduc', 'Viaduc', 'Fonderie', 'Récif'];
+  var NZ = 4;
+  var ORDER = [0, 3, 1, 2];
   // Cibles mesurées dans index.html (voir GAME.md) :
   // Zone 1 : 66 pièces placées (51 collectibles dont 3 highroute + 15 blocs) ; drapeau x=114, départ x=3.
   // Zone 2 : 62 pièces placées (52 collectibles dont 7 highroute + 10 blocs) ; drapeau x=118.
@@ -42426,7 +42730,8 @@ window.addEventListener('DOMContentLoaded', () => {
   var TARGETS = [
     { cores: 1, coins: 40, time: 150, placedCoins: 66, length: 111 },
     { cores: 1, coins: 40, time: 160, placedCoins: 62, length: 115 },
-    { cores: 1, coins: 35, time: 240, placedCoins: 55, length: 129 }
+    { cores: 1, coins: 35, time: 240, placedCoins: 55, length: 129 },
+    { cores: 1, coins: 35, time: 150, placedCoins: 50, length: 113 }
   ];
   var MEDAL_LABELS = { clear: 'Terminer la zone', collector: 'Collectionneur', chrono: 'Chrono' };
 
@@ -42442,7 +42747,7 @@ window.addEventListener('DOMContentLoaded', () => {
     };
   }
   function emptyData() {
-    return { version: 1, zones: [emptyZone(0), emptyZone(1), emptyZone(2)] };
+    return { version: 2, zones: [emptyZone(0), emptyZone(1), emptyZone(2), emptyZone(3)] };
   }
   function num(v, fallback) {
     var n = Number(v);
@@ -42453,7 +42758,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return base;
     var zones = Array.isArray(raw.zones) ? raw.zones : null;
     if (!zones) return base;
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < NZ; i++) {
       var z = zones[i];
       var out = base.zones[i];
       if (!z || typeof z !== 'object') continue;
@@ -42475,8 +42780,11 @@ window.addEventListener('DOMContentLoaded', () => {
       if (out.medals.clear) out.cleared = true;
     }
     base.zones[0].unlocked = true;
-    if (base.zones[0].cleared) base.zones[1].unlocked = true;
+    // v1 saves (3 zones) keep their slots; a viaduct they had unlocked stays unlocked.
+    if (base.zones[0].cleared) base.zones[3].unlocked = true;
+    if (base.zones[3].cleared) base.zones[1].unlocked = true;
     if (base.zones[1].cleared) base.zones[2].unlocked = true;
+    if (base.zones[1].cleared || base.zones[2].cleared) base.zones[3].unlocked = true;
     return base;
   }
 
@@ -42518,7 +42826,7 @@ window.addEventListener('DOMContentLoaded', () => {
     return load();
   }
   function getZoneTargets(zoneIndex) {
-    var i = Math.max(0, Math.min(2, zoneIndex | 0));
+    var i = Math.max(0, Math.min(NZ - 1, zoneIndex | 0));
     var t = TARGETS[i];
     return { cores: t.cores, coins: t.coins, time: t.time, placedCoins: t.placedCoins, length: t.length };
   }
@@ -42536,7 +42844,7 @@ window.addEventListener('DOMContentLoaded', () => {
     };
   }
   function recordZoneClear(zoneIndex, stats) {
-    var i = Math.max(0, Math.min(2, zoneIndex | 0));
+    var i = Math.max(0, Math.min(NZ - 1, zoneIndex | 0));
     var s = stats || {};
     var data = load();
     var z = data.zones[i];
@@ -42563,7 +42871,8 @@ window.addEventListener('DOMContentLoaded', () => {
     if (time !== null && Number.isFinite(time) && time >= 0) {
       z.bestTime = z.bestTime === null ? time : Math.min(z.bestTime, time);
     }
-    if (i < 2) data.zones[i + 1].unlocked = true;
+    var nx = ORDER[ORDER.indexOf(i) + 1];
+    if (nx !== undefined) data.zones[nx].unlocked = true;
     save(data);
     var newly = {
       clear: earned.clear && !before.clear,
@@ -42650,7 +42959,7 @@ window.addEventListener('DOMContentLoaded', () => {
     if (!nav) return;
     var data = load();
     var total = 0;
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < NZ; i++) {
       var m = data.zones[i].medals;
       total += (m.clear ? 1 : 0) + (m.collector ? 1 : 0) + (m.chrono ? 1 : 0);
     }
@@ -42663,7 +42972,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (divider && divider.nextSibling) nav.insertBefore(totalEl, divider.nextSibling);
       else nav.appendChild(totalEl);
     }
-    totalEl.textContent = total + ' / 9 médailles';
+    totalEl.textContent = total + ' / ' + (NZ * 3) + ' médailles';
 
     var btns = nav.querySelectorAll('[data-start-zone]');
     for (var b = 0; b < btns.length; b++) {
@@ -42675,10 +42984,10 @@ window.addEventListener('DOMContentLoaded', () => {
       btn.classList.toggle('is-cleared', !!z.cleared);
       if (!z.unlocked) {
         btn.setAttribute('aria-disabled', 'true');
-        btn.setAttribute('aria-label', 'Zone ' + (idx + 1) + ' verrouillée : ' + ZONE_NAMES[idx]);
+        btn.setAttribute('aria-label', 'Zone ' + (ORDER.indexOf(idx) + 1) + ' verrouillée : ' + ZONE_NAMES[idx]);
       } else {
         btn.removeAttribute('aria-disabled');
-        btn.setAttribute('aria-label', 'Jouer la zone ' + (idx + 1) + ' : ' + ZONE_NAMES[idx] + (z.cleared ? ', terminée' : ''));
+        btn.setAttribute('aria-label', 'Jouer la zone ' + (ORDER.indexOf(idx) + 1) + ' : ' + ZONE_NAMES[idx] + (z.cleared ? ', terminée' : ''));
       }
       var medals = btn.querySelector('.cc-zone-medals');
       if (!medals) {
@@ -42891,7 +43200,7 @@ window.addEventListener('DOMContentLoaded', () => {
   color: #ffe7b0;
   text-shadow: 0 1px 4px #000a;
 }
-#smr-title-overlay .cc-jumps { align-items: stretch; gap: 6px; }
+#smr-title-overlay .cc-jumps { align-items: stretch; gap: 4px; }
 #smr-title-overlay .cc-jumps button.cc-zone-btn {
   flex: 1 1 0;
   min-width: 0;
@@ -42979,8 +43288,10 @@ window.addEventListener('DOMContentLoaded', () => {
 @media (max-aspect-ratio: 10299/10000) {
   #smr-title-overlay .cc-choose { top: 71.6vh; }
   #smr-title-overlay .cc-brief { bottom: 29.4vh; }
-  .cc-medal { width: 20px; height: 20px; }
-  .cc-medal-ico { width: 14px; height: 14px; }
+  .cc-medal { width: 17px; height: 17px; }
+  .cc-medal-ico { width: 12px; height: 12px; }
+  .cc-zone-medals { gap: 2px; }
+  .cc-zone-best { white-space: normal; text-align: center; }
   #smr-title-overlay .cc-jumps button.cc-zone-btn { padding: 0.35em 0.12em 0.32em; }
   .cc-sum-medal .cc-medal { width: 38px; height: 38px; }
 }
@@ -43019,7 +43330,8 @@ window.addEventListener('DOMContentLoaded', () => {
   var SIGNS=[
     [{text:'Aqueduc Camille',x:9.2,y:4.6,z:-1.6},{text:'Atelier Camille',x:18.5,y:5.1,z:-1.8}],
     [{text:'Viaduc PassCool',x:8.6,y:4.7,z:-1.6},{text:'PassCool',x:17.8,y:5.0,z:-1.8}],
-    [{text:'Fonderie Camille',x:8.8,y:4.6,z:-1.6},{text:'Atelier PassCool',x:18.2,y:5.0,z:-1.8}]
+    [{text:'Fonderie Camille',x:8.8,y:4.6,z:-1.6},{text:'Atelier PassCool',x:18.2,y:5.0,z:-1.8}],
+    [{text:'Récif Camille',x:8.8,y:4.8,z:-1.6},{text:'PassCool',x:15.5,y:6.6,z:-1.8}]
   ];
   var root=document.getElementById('cc-world-signs');
   var nodes=[];
@@ -43045,7 +43357,7 @@ window.addEventListener('DOMContentLoaded', () => {
     var S=window.SMR&&SMR.State;
     var mode=S&&S.mode;
     var show=S&&(mode==='playing'||mode==='boss_intro'||mode==='paused');
-    var idx=S?Math.max(0,Math.min(2,S.levelIndex|0)):0;
+    var idx=S?Math.max(0,Math.min(SIGNS.length-1,S.levelIndex|0)):0;
     var list=show?SIGNS[idx]:[];
     ensure(2);
     for(var i=0;i<nodes.length;i++){

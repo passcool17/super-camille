@@ -79,7 +79,8 @@ async function overflow(page) {
 const EXPECT = [
   { cores: 1, coins: 40, time: 150 },
   { cores: 1, coins: 40, time: 160 },
-  { cores: 1, coins: 35, time: 240 }
+  { cores: 1, coins: 35, time: 240 },
+  { cores: 1, coins: 35, time: 150 }
 ];
 
 async function main() {
@@ -105,8 +106,8 @@ async function main() {
     }));
     check('API CamilleProgress', api.key === 'super_camille_progress_v1' && api.methods.length === 6, api);
 
-    const targets = await page.evaluate(() => [0, 1, 2].map((i) => CamilleProgress.getZoneTargets(i)));
-    for (let i = 0; i < 3; i++) {
+    const targets = await page.evaluate(() => [0, 1, 2, 3].map((i) => CamilleProgress.getZoneTargets(i)));
+    for (let i = 0; i < 4; i++) {
       check('cibles zone ' + (i + 1), targets[i].cores === EXPECT[i].cores && targets[i].coins === EXPECT[i].coins && targets[i].time === EXPECT[i].time, targets[i]);
     }
 
@@ -130,7 +131,7 @@ async function main() {
 
     const medals = await page.evaluate(() => {
       const out = [];
-      for (let z = 0; z < 3; z++) {
+      for (let z = 0; z < 4; z++) {
         const t = CamilleProgress.getZoneTargets(z);
         out.push({
           z,
@@ -170,13 +171,30 @@ async function main() {
     check('bestTime monotone', z0.bestTime === 80, z0);
     check('bestCoins monotone', z0.bestCoins === 42, z0);
     check('médailles conservées (OU)', z0.medals.clear && z0.medals.collector && z0.medals.chrono, z0.medals);
-    check('zone 1 débloquée après zone 0', saved.data.zones[1].unlocked === true && saved.data.zones[2].unlocked === false, saved.data.zones.map((z) => z.unlocked));
+    check('zone mer (3) débloquée après zone 0', saved.data.zones[3].unlocked === true && saved.data.zones[1].unlocked === false && saved.data.zones[2].unlocked === false, saved.data.zones.map((z) => z.unlocked));
     check('JSON sauvegardé lisible', (() => { try { JSON.parse(saved.raw); return true; } catch (e) { return false; } })(), saved.raw);
 
     await page.reload({ waitUntil: 'load' });
     await page.waitForFunction(() => window.__READY === true && window.CamilleProgress && document.getElementById('smr-boot-overlay')?.hidden, null, { timeout: 180000 });
     const reloaded = await page.evaluate(() => CamilleProgress.load());
-    check('persistance après rechargement', reloaded.zones[0].bestScore === 4200 && reloaded.zones[0].bestTime === 80 && reloaded.zones[0].medals.collector && reloaded.zones[1].unlocked && !reloaded.zones[2].unlocked, reloaded);
+    check('persistance après rechargement', reloaded.zones[0].bestScore === 4200 && reloaded.zones[0].bestTime === 80 && reloaded.zones[0].medals.collector && reloaded.zones[3].unlocked && !reloaded.zones[1].unlocked && !reloaded.zones[2].unlocked, reloaded);
+
+    const legacy = await page.evaluate(() => {
+      const z = (o) => Object.assign({ unlocked: true, cleared: false, bestScore: 0, bestTime: null, bestCoins: 0, bestCores: 0, medals: { clear: false, collector: false, chrono: false } }, o);
+      localStorage.setItem(CamilleProgress.KEY, JSON.stringify({ version: 1, zones: [
+        z({ cleared: true, bestScore: 100, bestTime: 90, medals: { clear: true, collector: false, chrono: true } }),
+        z({ cleared: true, bestScore: 200, bestTime: 100, medals: { clear: true, collector: true, chrono: false } }),
+        z({ cleared: true, bestScore: 300, bestTime: 200, medals: { clear: true, collector: false, chrono: false } })
+      ] }));
+      const a = CamilleProgress.load();
+      localStorage.setItem(CamilleProgress.KEY, JSON.stringify({ version: 1, zones: [
+        z({ cleared: true, medals: { clear: true, collector: false, chrono: false } }), z({}), z({ unlocked: false })
+      ] }));
+      const b = CamilleProgress.load();
+      return { a, b };
+    });
+    check('migration v1 : médailles gardées aux bonnes zones', legacy.a.version === 2 && legacy.a.zones.length === 4 && legacy.a.zones[1].bestScore === 200 && legacy.a.zones[1].medals.collector && legacy.a.zones[2].bestScore === 300 && legacy.a.zones[2].medals.clear && legacy.a.zones[3].unlocked && !legacy.a.zones[3].cleared, legacy.a);
+    check('migration v1 : viaduc déjà ouvert reste ouvert', legacy.b.zones[1].unlocked && legacy.b.zones[3].unlocked && !legacy.b.zones[2].unlocked, legacy.b);
 
     const corrupt = await page.evaluate(() => {
       localStorage.setItem(CamilleProgress.KEY, '{pas du json');
@@ -187,7 +205,7 @@ async function main() {
       const c = CamilleProgress.load();
       return { a, b, c };
     });
-    const sane = (d) => d && Array.isArray(d.zones) && d.zones.length === 3 && d.zones[0].unlocked === true && d.zones[1].unlocked === false && d.zones[0].bestScore === 0;
+    const sane = (d) => d && Array.isArray(d.zones) && d.zones.length === 4 && d.zones[0].unlocked === true && d.zones[1].unlocked === false && d.zones[0].bestScore === 0;
     check('JSON corrompu : repli sûr', sane(corrupt.a), corrupt.a);
     check('forme invalide : repli sûr', sane(corrupt.b), corrupt.b);
     check('champs invalides : repli sûr', corrupt.c.zones[0].unlocked === true && corrupt.c.zones[0].bestScore === 0, corrupt.c);
@@ -232,8 +250,8 @@ async function main() {
       await page.evaluate(() => CamilleProgress.refreshTitle());
       const st = await titleState();
       const ov = await overflow(page);
-      check('titre ' + s.w + 'x' + s.h + ' total médailles', st.total === '5 / 9 médailles', st.total);
-      check('titre ' + s.w + 'x' + s.h + ' 3 icônes SVG par zone', st.btns.length === 3 && st.btns.every((b) => b.medals === 3 && b.svg === 3), st.btns);
+      check('titre ' + s.w + 'x' + s.h + ' total médailles', st.total === '5 / 12 médailles', st.total);
+      check('titre ' + s.w + 'x' + s.h + ' 3 icônes SVG par zone', st.btns.length === 4 && st.btns.every((b) => b.medals === 3 && b.svg === 3), st.btns);
       check('titre ' + s.w + 'x' + s.h + ' records visibles', /1:12/.test(st.btns[0].text) && /4\s?200/.test(st.btns[0].text), st.btns[0]);
       check('titre ' + s.w + 'x' + s.h + ' dans l’écran', st.btns.every((b) => b.bottom <= s.h + 1 && b.right <= s.w + 1 && b.top >= 0), st.btns);
       check('titre ' + s.w + 'x' + s.h + ' sans débordement horizontal', ov.ok, ov);
@@ -268,7 +286,7 @@ async function main() {
       if (btn) btn.click();
       return { chips, mode: SMR.State.mode, level: SMR.State.levelIndex };
     });
-    check('pastilles warp du labo présentes', warp.chips.join(',') === '0,1,2', warp);
+    check('pastilles warp du labo présentes', warp.chips.join(',') === '0,3,1,2', warp);
     check('warp labo zone 3 fonctionne même verrouillée', warp.level === 2 && (warp.mode === 'playing' || warp.mode === 'boss_intro'), warp);
 
     // Real clear of zone 0
@@ -334,8 +352,8 @@ async function main() {
     // Next button advances
     await page.setViewportSize({ width: 412, height: 915 });
     await page.evaluate(() => document.querySelector('.smr-modal-card [data-act="next"]').click());
-    await page.waitForFunction(() => SMR.State.mode === 'playing' && SMR.State.levelIndex === 1, null, { timeout: 30000 });
-    check('bouton Suivant passe à la zone 2', true);
+    await page.waitForFunction(() => SMR.State.mode === 'playing' && SMR.State.levelIndex === 3, null, { timeout: 30000 });
+    check('bouton Suivant passe à la zone 2 (mer)', true);
 
     // Victory summary
     await page.evaluate(() => {
