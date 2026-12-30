@@ -39,6 +39,11 @@ const MUTATIONS = {
     "{ kind: 'jelly', x: 33, y: 5.0, amp: 1.8 },\n        { kind: 'fish', x: 38, y: 6.5, min: 35, max: 41 },\n        { kind: 'jelly', x: 42.5, y: 5.5, amp: 2.0 },",
     'passage bas x30-42 survivable'
   ],
+  debug: [
+    "  if (!/[?&]debug=1(&|$)/.test(location.search)) return;",
+    "  if (false) return;",
+    'lil-gui seulement avec ?debug=1'
+  ],
   sealife: [
     'let ambDrawn = 0;',
     'let ambDrawn = 0; schools.length = 0;',
@@ -295,10 +300,41 @@ async function runFullSuite(browser, url, takeShots) {
   const lMax = Math.max(...Object.values(lDraws).map(v => v.draws));
   check('draws < 100 landscape (x=19,60,95)', lMax < 100 && lMax > 0, lDraws);
 
+  const dbg = await debugCheck(browser, url);
+  console.log('DEBUG_GUI', JSON.stringify(dbg));
+  check('lil-gui seulement avec ?debug=1', dbg.ok, dbg);
+
   const realErrors = logs.filter(l => !/favicon/.test(l));
   check('0 erreur console/page/404', realErrors.length === 0, realErrors);
   await ctxL.close();
   return failures;
+}
+
+async function debugCheck(browser, url) {
+  const out = { noDebugReqs: null, panel: 0, before: null, after: null, ok: false };
+  for (const q of ['', '?debug=1']) {
+    const ctx = await browser.newContext({ viewport: { width: 412, height: 915 } });
+    const page = await ctx.newPage(); const reqs = [];
+    page.on('request', (r) => reqs.push(r.url()));
+    await ready(page, url + q);
+    await page.evaluate(() => { SMR_TEST.startGame(3); });
+    await page.waitForTimeout(1500);
+    if (!q) out.noDebugReqs = reqs.filter((u) => /lil-gui/.test(u)).length;
+    else {
+      out.loaded = reqs.filter((u) => /lil-gui/.test(u)).length;
+      out.panel = await page.locator('#sea-debug-gui').count();
+      if (out.panel) {
+        out.before = await page.evaluate(() => SMR.State.weather.fogDensity);
+        const inp = page.locator('#sea-debug-gui .lil-controller.lil-number input').nth(1);
+        await inp.click({ timeout: 5000 }); await inp.fill('0.08', { timeout: 5000 }); await inp.press('Enter');
+        await page.waitForTimeout(2500);
+        out.after = await page.evaluate(() => SMR.State.weather.fogDensity);
+      }
+    }
+    await ctx.close();
+  }
+  out.ok = out.noDebugReqs === 0 && out.panel === 1 && out.after !== null && out.after > out.before + 0.005;
+  return out;
 }
 
 async function runProveFail(browser) {
@@ -339,6 +375,10 @@ async function runProveFail(browser) {
         const pr = await runLowPassageBot(page);
         failed = !(pr.ok && pr.coinsGained >= 2);
         detail = pr;
+      } else if (key === 'debug') {
+        const d = await debugCheck(browser, url);
+        failed = !d.ok;
+        detail = d;
       } else if (key === 'sealife') {
         await page.evaluate(() => { SMR_TEST.teleport(19, 6.2, 0); SMR.Engine.stepFixed(6); });
         await page.waitForTimeout(1800);

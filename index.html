@@ -4546,6 +4546,7 @@ vec3 skyFull(vec3 rd, vec2 px) {
     float shim = smoothstep(0.48, 0.96, h) * (0.55 * rip + 0.45 * rip2);
     float ray = pow(max(0.0, 0.5 + 0.5 * sin((rd.x * 5.2 + rd.y * 2.1) + uCamX * 0.04 + uTime * 0.18)), 3.0) * smoothstep(-0.10, 0.72, h);
     col += vec3(0.16, 0.46, 0.52) * shim * 0.55 + vec3(0.05, 0.18, 0.22) * ray * 0.45;
+    col *= vec3(1.0 + uClimate.y, 1.0, 1.0 + uClimate.z);
     return col;
   }
   float storm = uClimate.x, night = uClimate.y, volc = uClimate.z;
@@ -6933,7 +6934,7 @@ void main() {
   function compute(state, biome) {
     const w = state.weather, r = rig;
     const night = biome === 1 ? 1 : 0, storm = sat(Math.max((w.rainIntensity || 0) * 0.95, night * 0.8)), volc = sat(Math.max(w.ashIntensity || 0, biome === 2 ? 0.85 : 0));
-    if (state.level && state.level.underwater) { r.climate[0] = -1; r.climate[1] = 0; r.climate[2] = 0; } else { r.climate[0] = storm * (1 - volc); r.climate[1] = night * (1 - volc); r.climate[2] = volc; }
+    if (state.level && state.level.underwater) { const wt = SMR.SeaDebug && SMR.SeaDebug.waterTint; r.climate[0] = -1; r.climate[1] = wt ? wt[0] : 0; r.climate[2] = wt ? wt[1] : 0; } else { r.climate[0] = storm * (1 - volc); r.climate[1] = night * (1 - volc); r.climate[2] = volc; }
     const L = w.lightning || 0, base = Math.max(0, w.sunIntensity - L * 3);       // the flash is added in the shader
     const smoke = [0.098, 0.112, 0.128], smokeH = [0.036, 0.036, 0.038], cool = [0.70, 0.79, 0.92];
     for (let i = 0; i < 3; i++) {
@@ -28731,6 +28732,7 @@ void main(){
       M.v3Copy(_target.ambientSky, [0.22, 0.56, 0.72]); M.v3Copy(_target.ambientGround, [0.06, 0.16, 0.24]);
       _target.mistMotes = 0.0;
       if (SMR.SeaFX && SMR.SeaFX.weather) SMR.SeaFX.weather(_target);
+      if (SMR.SeaDebug) SMR.SeaDebug.applyWeather(_target);
       return;
     }
 
@@ -43555,7 +43557,7 @@ window.addEventListener('DOMContentLoaded', () => {
     for (var n = 0; n < 3; n++) {
       var sx = s0 + n * 12 + 5;
       var sway = Math.sin(t * 0.45 + n * 1.9) * 0.06;
-      var a = 0.065 + 0.04 * (0.5 + 0.5 * Math.sin(t * 0.75 + n));
+      var a = (0.065 + 0.04 * (0.5 + 0.5 * Math.sin(t * 0.75 + n))) * (SMR.SeaDebug ? SMR.SeaDebug.shafts : 1);
       put(shafts, sx, (surfY + 1.8) * 0.5, -3.6 - (n % 2) * 1.2, 0, 0, 0.24 + sway,
         0.95 + (n % 2) * 0.4, surfY - 1.4, 1, [0.42, 0.92, 1.02], a);
     }
@@ -43580,6 +43582,43 @@ window.addEventListener('DOMContentLoaded', () => {
     if (bubbles.count) E.pushInstances(bubbles);
   }
   SMR.SeaFX = { weather: null, draw: draw, bursts: function () { return bursts; }, bubbles: function () { return pool.filter(function (b) { return b.on; }).length; } };
+})();
+</script>
+
+<script>
+// Recif debug panel (lil-gui 0.21.0, MIT, vendor/lil-gui.LICENSE.md). Loaded only with ?debug=1.
+(function () {
+  'use strict';
+  var SMR = window.SMR; if (!SMR) return;
+  var D = SMR.SeaDebug = {
+    shafts: 1, waterTint: null, fog: null, color: null, sunAz: null, gui: null,
+    applyWeather: function (t) {
+      if (this.fog !== null) t.fogDensity = this.fog;
+      if (this.color) { t.fogColor[0] = this.color[0]; t.fogColor[1] = this.color[1]; t.fogColor[2] = this.color[2]; }
+      if (this.sunAz !== null) {
+        var a = this.sunAz * Math.PI / 180, el = 0.80;
+        t.sunDir[0] = Math.cos(el) * Math.sin(a); t.sunDir[1] = Math.sin(el); t.sunDir[2] = Math.cos(el) * Math.cos(a);
+      }
+    }
+  };
+  if (!/[?&]debug=1(&|$)/.test(location.search)) return;
+  function rgb(h) { var n = parseInt(h.slice(1), 16); return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255]; }
+  import('./vendor/lil-gui.esm.min.js').then(function (mod) {
+    var GUI = mod.GUI || mod.default;
+    var P = { sunAz: 52, fog: 0.022, water: '#1a6f9e', shafts: 1 };
+    var gui = new GUI({ title: 'Recif debug' });
+    gui.domElement.id = 'sea-debug-gui';
+    gui.domElement.style.zIndex = '9999';
+    gui.add(P, 'sunAz', -180, 180, 1).name('Angle lumiere').onChange(function (v) { D.sunAz = v; });
+    gui.add(P, 'fog', 0, 0.12, 0.001).name('Brouillard').onChange(function (v) { D.fog = v; });
+    gui.addColor(P, 'water').name('Couleur eau').onChange(function (v) {
+      var c = rgb(v), base = [0.102, 0.435, 0.620];
+      D.color = [c[0] * 0.3, c[1] * 0.5, c[2] * 0.61];
+      D.waterTint = [c[0] / base[0] - 1, c[2] / base[2] - 1];
+    });
+    gui.add(P, 'shafts', 0, 3, 0.05).name('Rais de lumiere').onChange(function (v) { D.shafts = v; });
+    D.gui = gui; D.params = P;
+  }).catch(function (e) { console.error('[SeaDebug] lil-gui:', e); });
 })();
 </script>
 </body>
