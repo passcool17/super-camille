@@ -38369,7 +38369,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     if (!level || !level.seaSpawns) return;
     level.seaSpawns.forEach((s, i) => {
       _sea.push({ kind: s.kind, x: s.x, y: s.y, hx: s.x, hy: s.y, min: s.min || s.x - 4, max: s.max || s.x + 4,
-        amp: s.amp || 1.5, vx: s.kind === 'fish' ? -1.8 : 0, vy: 0, t: i * 0.73, burst: 0.6, alive: true, r: s.kind === 'fish' ? 0.5 : 0.55 });
+        amp: s.amp || 1.5, vx: s.kind === 'fish' ? -1.8 : 0, vy: 0, t: i * 0.73, burst: 0.6, alive: true, r: s.kind === 'fish' ? 0.68 : 0.55 });
     });
   }
   // Push a sea creature out of rocks, shelves and the seabed (circle vs solid box).
@@ -38466,13 +38466,13 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     for (const e of _sea) {
       if (!e.alive || Math.abs(e.x - camX) > 24) continue;
       if (e.kind === 'fish') {
-        const d = e.vx < 0 ? -1 : 1, w = Math.sin(t * 10 + e.hx) * 0.25;
-        _seaPut(_seaBody, e.x, e.y, 0, 0, 1.1, 0.6, 0.45, SEA_FISH);
-        _seaPut(_seaFin, e.x - d * 0.7, e.y, 0, d * Math.PI * 0.5 + w, 0.55, 0.5, 0.12, SEA_FISH);
-        _seaPut(_seaFin, e.x, e.y + 0.32, 0, 0, 0.35, 0.3, 0.08, SEA_FISH);
-        _seaPut(_seaFin, e.x - d * 0.72, e.y + 0.12, 0, d * (Math.PI * 0.5 - 0.7) + w, 0.3, 0.42, 0.08, [1.55, 0.8, 0.3]);
-        _seaPut(_seaFin, e.x + d * 0.05, e.y - 0.2, 0.2, d * 1.9 + Math.sin(t * 8 + e.hx) * 0.3, 0.22, 0.34, 0.06, [1.55, 0.8, 0.3]);
-        _seaPut(_seaEye, e.x + d * 0.3, e.y + 0.08, 0.2, 0, 0.1, 0.1, 0.1, SEA_EYE);
+        const d = e.vx < 0 ? -1 : 1, w = Math.sin(t * 10 + e.hx) * 0.25, k = 1.4;
+        _seaPut(_seaBody, e.x, e.y, 0, 0,(1.1) * k,(0.6) * k,(0.45) * k, SEA_FISH);
+        _seaPut(_seaFin,e.x + (e.x - d * 0.7 - e.x) * k, e.y, 0, d * Math.PI * 0.5 + w,(0.55) * k,(0.5) * k,(0.12) * k, SEA_FISH);
+        _seaPut(_seaFin, e.x,e.y + (e.y + 0.32 - e.y) * k, 0, 0,(0.35) * k,(0.3) * k,(0.08) * k, SEA_FISH);
+        _seaPut(_seaFin,e.x + (e.x - d * 0.72 - e.x) * k,e.y + (e.y + 0.12 - e.y) * k, 0, d * (Math.PI * 0.5 - 0.7) + w,(0.3) * k,(0.42) * k,(0.08) * k, [1.55, 0.8, 0.3]);
+        _seaPut(_seaFin,e.x + (e.x + d * 0.05 - e.x) * k,e.y + (e.y - 0.2 - e.y) * k, 0.2, d * 1.9 + Math.sin(t * 8 + e.hx) * 0.3,(0.22) * k,(0.34) * k,(0.06) * k, [1.55, 0.8, 0.3]);
+        _seaPut(_seaEye,e.x + (e.x + d * 0.3 - e.x) * k,e.y + (e.y + 0.08 - e.y) * k, 0.2, 0,(0.1) * k,(0.1) * k,(0.1) * k, SEA_EYE);
       } else if (e.kind === 'jelly') {
         const s = 1 + Math.sin(t * 4 + e.hx) * 0.08;
         _seaPut(_seaBody, e.x, e.y + 0.15, 0, 0, 1.0 * s, 0.7 / s, 1.0 * s, SEA_JELLY);
@@ -41165,6 +41165,8 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
   let _toastTimer = 0;
   let _toastText = '';
   let _touch = false;
+  let _padSeen = false;
+  global.addEventListener('gamepadconnected', function () { _padSeen = true; });
   let _zoneTimer = 0;
   let _telemetryTimer = 0;
   let _lastMode = '';
@@ -41228,7 +41230,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     ['flame', 2, function () { return _fight() && _bs('fire_charge', 'breath'); }, function () { return _seen.flames >= 2; }, 'Surveille sa gueule. Saute par-dessus le feu.', 0, 60],
     ['axe', 2, function () { return _fight() && (State.boss.phase === 3 || _seen.fightTime > 40 || (SMR.Gameplay && SMR.Gameplay.getBossDeaths && SMR.Gameplay.getBossDeaths() > 0)); }, function () { return !State.boss || State.boss.defeated; }, 'Il y a un autre moyen : passe sous lui quand il bondit, jusqu’à la hache de laiton de l’autre côté. Elle fait tomber le pont.', 0, 9],
     ['move', -1, function () { return _px() < 6; }, function () { return _px() > 6.5; }, 'Va à droite avec <b>D</b> ou <b>&rarr;</b>', 'Tiens <b>&rarr;</b> pour aller à droite.', 60],
-    ['swim', 3, function () { return _px() < 24; }, function () { return (State.player.swimStrokes || 0) > 1; }, '<b>Espace</b> pour nager vers le haut. Tiens-le pour enchaîner les brasses.', '<b>Saut</b> pour nager vers le haut. Tiens-le pour enchaîner les brasses.', 60],
+    ['swim', 3, function () { return _px() < 24; }, function () { return (State.player.swimStrokes || 0) > 1; }, '<b>Espace</b> pour nager vers le haut. Tiens-le pour enchaîner les brasses.', '<b>Saut</b> pour nager vers le haut. Tiens-le pour enchaîner les brasses.', 60, '<b>Bouton A</b> pour nager vers le haut. Tiens-le pour enchaîner les brasses.'],
     ['jump', -1, function () { return State.levelIndex !== 3 && _px() < 24; }, function () { return _seen.jumped; }, '<b>Espace</b> pour sauter. Tiens-le pour sauter plus haut.', '<b>Saut</b> : touche pour un petit saut, tiens pour aller plus haut.', 60],
     ['stomp', -1, function () { return _ahead(State.enemies, 8, function (e) { return e.alive && e.type !== 'podoboo'; }); }, function () { return _seen.stomped; }, 'Écrase les ennemis en leur tombant sur la tête.', 0, 9],
     ['block', -1, function () { return _ahead(State.level.questionBlocks, 4, function (b) { return !b.spent&&b.y>State.player.y+.31; }); }, function () { return _seen.bumped; }, 'Saute sous un bloc doré pour le frapper.', 0, 9],
@@ -41365,7 +41367,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     } else if (next && _hintAge > next[6]) {
       _hintDone[next[0]] = true;
     }
-    _setLine(next ? ((_touch && next[5]) || next[4]) : '');
+    _setLine(next ? ((!_touch && _padSeen && next[7]) || (_touch && next[5]) || next[4]) : '');
   }
 
   // --------------------------------------------------------------------------
@@ -41947,7 +41949,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     item('coins', 'smr-i-coins', 'smr-coins', 'gold', false);
     item('score', 'smr-i-score', 'smr-score', '', false);
     item('power', 'smr-i-power', 'smr-power-label', 'gold', false);
-    if (global.matchMedia && global.matchMedia('(pointer: coarse)').matches) _setTouch();
+    if (global.matchMedia && (global.matchMedia('(pointer: coarse)').matches || global.matchMedia('(any-pointer: coarse)').matches || (navigator.maxTouchPoints || 0) > 0)) _setTouch();
 
     _wireStudy();
     _els.labDrawer.inert=true;
@@ -43440,8 +43442,8 @@ window.addEventListener('DOMContentLoaded', () => {
     b.tints[i * 4] = c[0]; b.tints[i * 4 + 1] = c[1]; b.tints[i * 4 + 2] = c[2]; b.tints[i * 4 + 3] = a === undefined ? 1 : a;
   }
   var surface = batch('plane', 'fabric', 48, { transparent: true, emissiveBoost: 0.9 });
-  var back = batch('quad', 'fabric', 12, { transparent: true, emissiveBoost: 0.55 });
-  var shimmer = batch('quad', 'fabric', 24, { transparent: true, emissiveBoost: 1.1 });
+  var back = batch('quad', 'cloud_soft', 12, { transparent: true, emissiveBoost: 0.55 });
+  var shimmer = batch('quad', 'cloud_soft', 24, { transparent: true, emissiveBoost: 1.1 });
   var caustic = batch('sphere', 'fabric', 160, { transparent: true, emissiveBoost: 0.35 });
   var shafts = batch('quad', 'fabric', 8, { transparent: true, emissiveBoost: 0.5 });
   var bubbles = batch('sphere', 'fabric', 220, { transparent: true, emissiveBoost: 0.6 });
