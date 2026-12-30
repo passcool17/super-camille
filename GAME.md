@@ -122,6 +122,18 @@ Le chrono est strict : un temps égal à la cible ne donne pas la médaille.
 - Musique : `assets/music/zone_recif.mp3` (`ZONES[3]`), piste Suno créée pour Pascal : https://suno.com/song/d18d821c-14aa-4650-a71f-c1082586fa9b. Boucle sur tout le fichier (103,55 s). Crochets phase 2 : `SMR.SeaFX.weather`, `SMR.SeaFX.draw`, événement `player:swim`.
 - Vérification : `node tests/verify-sea.mjs` (aussi `--prove-fail`, qui inverse la brasse dans la page servie et doit faire échouer le test). Captures : `previews/sea-p1-412x915.png`, `previews/sea-p1-title-915x412.png`.
 
+## Récif des lucioles v2 (30 déc. 2026)
+- Demande de Pascal (30 déc., 08:16) : « faudrait l'améliorer : Le tableau marin de Super Camille ». Portée : le Récif seulement ; les autres zones, les fleurs d'origine, le pouvoir de feu et la version gelée `super-camille-v100` ne changent pas.
+- **Appels de dessin** : la machinerie et les lots `orchard:*` de la ville tournaient dans le récif ; ils sont maintenant en pause sous l'eau. Le décor `setSea` n'est plus découpé en tranches (39 → 6 lots statiques). La passe d'ombre et la pré-passe de profondeur sont sautées sous l'eau (ombres désactivées dans le récif). Les fonds laiteux `back`/`shimmer`/`surface` de `SeaFX` sont retirés.
+  - Portrait 412x915, avant → après : x=19 : 127 → 88 appels (438 800 → 262 328 triangles) ; x=60 : 148 → 87 (512 830 → 306 522) ; x=95 : 156 → 85 (636 336 → 270 453).
+  - Paysage 915x412, avant → après : x=19 : 169 → 89 (640 586 → 267 855) ; x=60 : 158 → 89 (602 664 → 338 358) ; x=95 : 168 → 88 (801 434 → 310 452).
+- **Eau plus claire** : dégradé sous-marin dans le shader de ciel (bleu-sarcelle en haut → bleu profond en bas, léger miroitement et faisceaux discrets), `fogDensity` 0,075 → 0,022, `fogColor` [0.03, 0.22, 0.38], particules de brume 0,6 → 0.
+- **Passage bas x 32–38** : méduse déplacée à x=32,5 (y 8,2, amplitude 1,1), poisson à y 8,5, méduse suivante à x=43,2 (y 7,9, amplitude 1,3). Un bot qui suit l'arc de pièces bas de x 30 à 42 passe sans mourir, ennemis actifs, et ramasse les 4 pièces.
+- **Vie marine** : 4 bancs de petits poissons d'ambiance (sans collision) dessinés dans les lots instanciés des créatures (0 appel en plus), rais de lumière adoucis (`cloud_soft`), bulles un peu plus visibles.
+- **`?debug=1`** : panneau lil-gui 0.21.0 (`vendor/lil-gui.esm.min.js`, licence MIT dans `vendor/lil-gui.LICENSE.md`, Copyright (c) 2019 George Michael Brower), chargé par import dynamique seulement avec `?debug=1`, sans CDN. Curseurs : angle de la lumière, brouillard, couleur de l'eau, intensité des rais. Sans `?debug=1`, lil-gui n'est jamais demandé.
+- **`?fx=bloom`** : essai gardé, éteint par défaut, Récif seulement. Il multiplie par 4 le bloom déjà présent dans `SMR.PostFX`, éclaircit méduses et bulles et ajoute quelques lucioles dans le lot d'yeux existant (0 appel en plus). Mesure 412x915, 30 images, SwiftShader (comparaison relative seulement) : x=19 : 90 appels, 1948 ms → 90 appels, 1711 ms ; x=60 : 89 appels, 1988 ms → 89 appels, 1236 ms. Sous 100 appels et pas plus lent. L'effet visible est discret. Non mesuré sur le S20 FE.
+- Vérification : `node tests/verify-sea.mjs` (aussi `--url` et `--prove-fail`, qui vérifie les 6 mutations : nage, appels de dessin, eau, passage bas, lil-gui, vie marine).
+
 ## Prochaines étapes
 1. Validation mobile par `Testeur QA · jeux & apps` (412×915 portrait et 915×412 paysage, directions du pad, textes français, console et réseau).
 2. Ajout sur le Portail PassCool par Chef de cabinet une fois QA validé.
