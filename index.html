@@ -29909,7 +29909,7 @@ void main(){
     }
 
     // 3. Auto-place Swinging Hanging Chains & Lanterns (signature feature in Level 1 Viaduct & Level 2 Foundry)
-    if (boundChainCount === 0) {
+    if (boundChainCount === 0 && !level.underwater) {
       const minX = (level.bounds && level.bounds.minX !== undefined ? level.bounds.minX : 0) + 14;
       const maxX = (level.bounds && level.bounds.maxX !== undefined ? level.bounds.maxX : 145) - 10;
 
@@ -30004,7 +30004,7 @@ void main(){
     }
 
     // 4. Auto-place Compressible Spring Mushrooms on clear grounded ledges
-    if (boundMushroomCount === 0 && level.solids && level.solids.length > 0) {
+    if (boundMushroomCount === 0 && !level.underwater && level.solids && level.solids.length > 0) {
       const desiredXs = idx === 0 ? [22, 58, 98] : idx === 1 ? [34, 74, 112] : [46, 86];
       for (let i = 0; i < desiredXs.length; i++) {
         const targetX = desiredXs[i];
@@ -43297,9 +43297,10 @@ window.addEventListener('DOMContentLoaded', () => {
 }
 @media (max-height: 510px) and (min-aspect-ratio: 103/100) {
   .cc-medal-total { margin-top: 0.15em; font-size: 11px; }
-  .cc-medal { width: 18px; height: 18px; }
-  .cc-medal-ico { width: 13px; height: 13px; }
-  .cc-zone-best { font-size: 9px; }
+  .cc-medal { width: 14px; height: 14px; }
+  .cc-medal-ico { width: 10px; height: 10px; }
+  .cc-zone-medals { gap: 2px; }
+  .cc-zone-best { font-size: 8px; white-space: normal; text-align: center; }
   .cc-sum-row { gap: 10px; margin-bottom: 0.4em; }
   .cc-sum-medal .cc-medal { width: 32px; height: 32px; }
   .cc-sum-medal .cc-medal-ico { width: 20px; height: 20px; }
