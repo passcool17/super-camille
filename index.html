@@ -4544,7 +4544,8 @@ vec3 skyFull(vec3 rd, vec2 px) {
     float rip = textureLod(uNoiseTex, vec2(rd.x * 2.1 + uCamX * 0.012 + uTime * 0.022, rd.y * 3.2 - uTime * 0.026), 0.0).r;
     float rip2 = textureLod(uNoiseTex, vec2(rd.x * 4.2 - uTime * 0.030, rd.y * 5.6 + uTime * 0.018), 0.0).g;
     float shim = smoothstep(0.48, 0.96, h) * (0.55 * rip + 0.45 * rip2);
-    col += vec3(0.16, 0.46, 0.52) * shim * 0.55;
+    float ray = pow(max(0.0, 0.5 + 0.5 * sin((rd.x * 5.2 + rd.y * 2.1) + uCamX * 0.04 + uTime * 0.18)), 3.0) * smoothstep(-0.10, 0.72, h);
+    col += vec3(0.16, 0.46, 0.52) * shim * 0.55 + vec3(0.05, 0.18, 0.22) * ray * 0.45;
     return col;
   }
   float storm = uClimate.x, night = uClimate.y, volc = uClimate.z;
@@ -33916,9 +33917,9 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       enemySpawns: [],
       seaSpawns: [
         { kind: 'fish', x: 24, y: 4.2, min: 21, max: 27 },
-        { kind: 'jelly', x: 33, y: 5.0, amp: 1.8 },
-        { kind: 'fish', x: 38, y: 6.5, min: 35, max: 41 },
-        { kind: 'jelly', x: 42.5, y: 5.5, amp: 2.0 },
+        { kind: 'jelly', x: 32.5, y: 8.2, amp: 1.1 },
+        { kind: 'fish', x: 38, y: 8.5, min: 35, max: 41 },
+        { kind: 'jelly', x: 43.2, y: 7.9, amp: 1.3 },
         { kind: 'squid', x: 56, y: 5.0 },
         { kind: 'fish', x: 66, y: 5.6, min: 62.5, max: 70.5 },
         { kind: 'jelly', x: 76, y: 6.0, amp: 1.6 },
@@ -38473,8 +38474,8 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     return { mesh, material, cap, count: 0, castShadow: false, emissiveBoost: em || 0,
       mats: new Float32Array(cap * 16), tints: new Float32Array(cap * 4) };
   }
-  const _seaBody = _seaBatch('sphere', 'fabric', 96, 0.25);
-  const _seaFin = _seaBatch('cone', 'fabric', 96, 0.25);
+  const _seaBody = _seaBatch('sphere', 'fabric', 160, 0.25);
+  const _seaFin = _seaBatch('cone', 'fabric', 160, 0.25);
   const _seaEye = _seaBatch('sphere', 'pipe_inner', 32, 0);
   function _seaPut(b, x, y, z, rz, sx, sy, sz, c) {
     if (b.count >= b.cap) return;
@@ -38517,6 +38518,32 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
         _seaPut(_seaEye, e.x + 0.12, e.y - 0.1, 0.33, 0, 0.12, 0.12, 0.1, SEA_EYE);
       }
     }
+    // Ambient harmless fish schools (background z -3.2..-5.2, non-colliding, same instanced batches = 0 extra draws)
+    const schools = [
+      { cx: 16, cy: 6.4, z: -3.6, span: 10, spd: 0.24, n: 5, col: [0.35, 1.15, 1.35] },
+      { cx: 42, cy: 5.8, z: -4.4, span: 12, spd: -0.21, n: 5, col: [1.35, 0.92, 0.35] },
+      { cx: 68, cy: 7.0, z: -3.8, span: 11, spd: 0.22, n: 5, col: [0.45, 1.25, 1.10] },
+      { cx: 96, cy: 6.2, z: -4.6, span: 12, spd: -0.25, n: 5, col: [1.25, 0.72, 0.95] }
+    ];
+    let ambDrawn = 0;
+    for (let si = 0; si < schools.length; si++) {
+      const sc = schools[si];
+      const ph = t * sc.spd + si * 1.7;
+      const gx = sc.cx + Math.sin(ph) * sc.span;
+      if (Math.abs(gx - camX) > 26) continue;
+      const dir = Math.cos(ph) * sc.spd >= 0 ? 1 : -1;
+      for (let fi = 0; fi < sc.n; fi++) {
+        const ox = ((fi % 3) - 1) * 0.72 - fi * 0.18 * dir;
+        const oy = (fi - 2) * 0.34 + Math.sin(t * 2.6 + fi * 1.3 + si) * 0.18;
+        const oz = (fi % 2) * 0.35;
+        const fx = gx + ox, fy = sc.cy + oy, fz = sc.z - oz;
+        const wag = Math.sin(t * 11 + fi * 1.9 + si) * 0.28;
+        _seaPut(_seaBody, fx, fy, fz, 0, 0.42, 0.21, 0.15, sc.col);
+        _seaPut(_seaFin, fx - dir * 0.26, fy, fz, dir * Math.PI * 0.5 + wag, 0.20, 0.22, 0.06, sc.col);
+        ambDrawn++;
+      }
+    }
+    SMR._seaAmbientCount = ambDrawn;
     for (const b of [_seaBody, _seaFin, _seaEye]) if (b.count) Engine.pushInstances(b);
   }
 
@@ -43469,7 +43496,7 @@ window.addEventListener('DOMContentLoaded', () => {
     b.tints[i * 4] = c[0]; b.tints[i * 4 + 1] = c[1]; b.tints[i * 4 + 2] = c[2]; b.tints[i * 4 + 3] = a === undefined ? 1 : a;
   }
   var caustic = batch('sphere', 'fabric', 120, { transparent: true, emissiveBoost: 0.28 });
-  var shafts = batch('quad', 'fabric', 6, { transparent: true, emissiveBoost: 0.35 });
+  var shafts = batch('quad', 'cloud_soft', 6, { transparent: true, emissiveBoost: 0.42 });
   var bubbles = batch('sphere', 'fabric', 180, { transparent: true, emissiveBoost: 0.55 });
   var NB = 110, pool = [];
   for (var i = 0; i < NB; i++) pool.push({ on: false, x: 0, y: 0, z: 0, r: 0.08, v: 1, ph: 0 });
