@@ -5004,6 +5004,7 @@ uniform float uMicroScale;
 uniform float uTriplanar;           // tiles per unit, 0 = mesh UV
 uniform float uBodyTint;
 uniform float uLift;
+uniform float uSeaHeroFill;         // 1 = Camille in the Récif
 uniform float uActor;               // 1 = player, enemies, boss
 uniform int uFootCount;
 uniform vec4 uSoles[10];
@@ -6518,6 +6519,14 @@ void main() {
     ambient*=scale;direct*=scale;
   }
   vec3 color = direct + ambient + emissive;
+  // Récif: keep Camille readable under shelves without changing the water or adding draw calls.
+  // Only dark fragments receive fill; already well-lit open-water fragments stay as they are.
+  if (uSeaHeroFill > 0.5 && uClimate.x < -0.5) {
+    float seaFace = 0.82 + 0.18 * clamp(dot(wN, V), 0.0, 1.0);
+    vec3 seaFillMin = (albedo * 1.35 + vec3(0.035)) * vec3(1.0, 0.98, 0.94) * seaFace;
+    vec3 seaDeficit = max(seaFillMin - color, vec3(0.0));
+    color += seaDeficit * 0.92;
+  }
   if(uBurnN>0)color=weatherScald(color,N);
   float share = dot(direct + emissive, vec3(0.3, 0.6, 0.1)) / max(dot(color, vec3(0.3, 0.6, 0.1)), 1e-4);
 
@@ -7543,7 +7552,7 @@ void main() {
         'uCameraPos', 'uCameraNearFar', 'uFogDensity', 'uFogStart', 'uSkyFill', 'uGlobalWetness', 'uRainIntensity', 'uAshIntensity',
         'uPomEnabled', 'uSssEnabled', 'uDebugView', 'uShadowInfo', 'uLightCount', 'uLightPosRad', 'uLightColorInt', 'uLightGain', 'uLavaN', 'uLava',
         'uBaseColor', 'uColorTint', 'uPomScale', 'uSssStrength', 'uSssColor', 'uThin', 'uPorosity', 'uMossAffinity', 'uSootAffinity',
-        'uEmissiveColor', 'uMatEmissiveStrength', 'uItemEmissiveBoost', 'uEmissiveMasked', 'uSelfLight', 'uMolten', 'uActor', 'uLightRad', 'uLift', 'uFill', 'uBodyTint', 'uSense','uSubstrate','uBurnN','uBurn','uBurnRect','uSoles', 'uSoleAxes', 'uFootCount','uBodyN','uBodyAO',
+        'uEmissiveColor', 'uMatEmissiveStrength', 'uItemEmissiveBoost', 'uEmissiveMasked', 'uSelfLight', 'uMolten', 'uActor', 'uLightRad', 'uLift', 'uSeaHeroFill', 'uFill', 'uBodyTint', 'uSense','uSubstrate','uBurnN','uBurn','uBurnRect','uSoles', 'uSoleAxes', 'uFootCount','uBodyN','uBodyAO',
         'uMicroScale', 'uWetnessOverride', 'uFractureFace', 'uIsTransparent', 'uSway', 'uBend', 'uBendK', 'uBendN', 'uCrowd', 'uTall'
       ]);
       this._names = names; this._startSurfaces(gl);
@@ -7939,6 +7948,7 @@ void main() {
       gl.uniform1f(u.uMicroScale, p.microScale === undefined ? 6 : p.microScale);
       const nm = (mat && mat.name) || '';
       gl.uniform1f(u.uLift, /^(mario|goomba|koopa)_/.test(nm) ? Env.rig.lift : 0);
+      if (u.uSeaHeroFill) gl.uniform1f(u.uSeaHeroFill, /^mario_/.test(nm) && SMR.State && SMR.State.level && SMR.State.level.underwater ? 1 : 0);
       gl.uniform1f(u.uActor, /^(mario|goomba|koopa|boss)_/.test(nm) ? 1 : bn === 'brass' ? 0.6 : 0);
       if(SMR.City?.pick&&u.uSubstrate){
          const tag=/wood|crate|plank|bark|timber/.test(nm)?2:/tac_plant|leaf|grass|vine|twig|moss|fern/.test(nm)?3:
