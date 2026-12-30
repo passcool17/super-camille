@@ -10391,7 +10391,7 @@ void main(){
       const Q = quality();
       const biome = (State.level && State.level.biome) || (State.levelIndex === 1 ? 'cavern' : State.levelIndex === 2 ? 'citadel' : 'meadow');
       const bid = biome === 'cavern' ? 1 : biome === 'citadel' ? 2 : 0;
-      const K = LOOK[bid];
+      const K = (SMR.SeaBloom && State.level && State.level.underwater) ? Object.assign({}, LOOK[bid], { bloom: LOOK[bid].bloom * 4 }) : LOOK[bid];
       const full = dbg === 0 && _ok && P.resolve;
       const time = State.time || 0;
       const p = cam.proj, v = cam.view;
@@ -38476,6 +38476,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     return { mesh, material, cap, count: 0, castShadow: false, emissiveBoost: em || 0,
       mats: new Float32Array(cap * 16), tints: new Float32Array(cap * 4) };
   }
+  SMR.SeaBloom = /[?&]fx=bloom(&|$)/.test(location.search);
   const _seaBody = _seaBatch('sphere', 'fabric', 160, 0.25);
   const _seaFin = _seaBatch('cone', 'fabric', 160, 0.25);
   const _seaEye = _seaBatch('sphere', 'pipe_inner', 32, 0);
@@ -38489,7 +38490,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     b.mats.set(_mScratch, i * 16);
     b.tints[i * 4] = c[0]; b.tints[i * 4 + 1] = c[1]; b.tints[i * 4 + 2] = c[2]; b.tints[i * 4 + 3] = 1;
   }
-  const SEA_FISH = [1.4, 0.65, 0.2], SEA_JELLY = [1.2, 0.55, 1.3], SEA_SQUID = [0.95, 0.35, 0.45], SEA_EYE = [0.1, 0.1, 0.1];
+  const SEA_FISH = [1.4, 0.65, 0.2], SEA_JELLY = [1.2, 0.55, 1.3], SEA_SQUID = [0.95, 0.35, 0.45], SEA_EYE = [0.1, 0.1, 0.1], SEA_JELLY_BLOOM = [2.2, 1.1, 2.4], SEA_FIREFLY = [2.6, 2.4, 1.1];
   function _drawSea(t) {
     if (!_sea.length) return;
     _seaBody.count = _seaFin.count = _seaEye.count = 0;
@@ -38506,7 +38507,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
         _seaPut(_seaEye,e.x + (e.x + d * 0.3 - e.x) * k,e.y + (e.y + 0.08 - e.y) * k, 0.2, 0,(0.1) * k,(0.1) * k,(0.1) * k, SEA_EYE);
       } else if (e.kind === 'jelly') {
         const s = 1 + Math.sin(t * 4 + e.hx) * 0.08;
-        _seaPut(_seaBody, e.x, e.y + 0.15, 0, 0, 1.0 * s, 0.7 / s, 1.0 * s, SEA_JELLY);
+        _seaPut(_seaBody, e.x, e.y + 0.15, 0, 0, 1.0 * s, 0.7 / s, 1.0 * s, SMR.SeaBloom ? SEA_JELLY_BLOOM : SEA_JELLY);
         _seaPut(_seaBody, e.x, e.y + 0.02, 0.05, 0, 1.08 * s, 0.16, 1.02 * s, [1.35, 0.75, 1.4]);
         for (let k = -2; k <= 2; k++) _seaPut(_seaFin, e.x + k * 0.19, e.y - 0.55 - (k & 1) * 0.12, (k & 1) * 0.12, Math.PI + Math.sin(t * 3 + k) * 0.22, 0.09, 1.0 + (k & 1) * 0.25, 0.09, SEA_JELLY);
       } else {
@@ -38546,6 +38547,16 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       }
     }
     SMR._seaAmbientCount = ambDrawn;
+    if (SMR.SeaBloom) {
+      for (let fi = 0; fi < 14; fi++) {
+        const fx = Math.floor(camX / 30) * 30 - 15 + ((fi * 7.3) % 60);
+        if (Math.abs(fx - camX) > 24) continue;
+        const fy = 2.6 + ((fi * 2.9) % 7.5) + Math.sin(t * 0.9 + fi * 1.7) * 0.35;
+        const glow = 0.55 + 0.45 * Math.sin(t * 2.3 + fi * 2.1);
+        const fs = 0.07 + 0.05 * glow;
+        _seaPut(_seaEye, fx + Math.sin(t * 0.5 + fi) * 0.6, fy, -1.6 - (fi % 3) * 0.5, 0, fs, fs, fs, [SEA_FIREFLY[0] * glow, SEA_FIREFLY[1] * glow, SEA_FIREFLY[2] * glow]);
+      }
+    }
     for (const b of [_seaBody, _seaFin, _seaEye]) if (b.count) Engine.pushInstances(b);
   }
 
@@ -43577,7 +43588,7 @@ window.addEventListener('DOMContentLoaded', () => {
       if (o.y > surfY - 0.2) { o.on = false; continue; }
       var wob = Math.sin(t * 3.2 + o.ph) * 0.14;
       var sc = o.r * (1 + 0.08 * Math.sin(t * 5 + o.ph));
-      put(bubbles, o.x + wob, o.y, o.z, 0, 0, 0, sc, sc * 1.12, sc, [0.88, 1.20, 1.32], 0.52);
+      put(bubbles, o.x + wob, o.y, o.z, 0, 0, 0, sc, sc * 1.12, sc, SMR.SeaBloom ? [1.3, 1.7, 1.85] : [0.88, 1.20, 1.32], 0.52);
     }
     if (bubbles.count) E.pushInstances(bubbles);
   }
