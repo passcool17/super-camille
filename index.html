@@ -4534,6 +4534,19 @@ float ridge(float az, float k) {
   return textureLod(uNoiseTex, vec2(az * 0.21 * k, k * 0.37), 0.0).r * 0.7 + textureLod(uNoiseTex, vec2(az * 0.9 * k, k * 0.71), 0.0).g * 0.3;
 }
 vec3 skyFull(vec3 rd, vec2 px) {
+  if (uClimate.x < -0.5) {
+    float h = smoothstep(-0.32, 0.44, rd.y);
+    vec3 deep = vec3(0.010, 0.055, 0.145);
+    vec3 mid  = vec3(0.025, 0.185, 0.330);
+    vec3 topC = vec3(0.110, 0.540, 0.640);
+    vec3 col = mix(deep, mid, smoothstep(0.0, 0.52, h));
+    col = mix(col, topC, smoothstep(0.46, 1.0, h));
+    float rip = textureLod(uNoiseTex, vec2(rd.x * 2.1 + uCamX * 0.012 + uTime * 0.022, rd.y * 3.2 - uTime * 0.026), 0.0).r;
+    float rip2 = textureLod(uNoiseTex, vec2(rd.x * 4.2 - uTime * 0.030, rd.y * 5.6 + uTime * 0.018), 0.0).g;
+    float shim = smoothstep(0.48, 0.96, h) * (0.55 * rip + 0.45 * rip2);
+    col += vec3(0.16, 0.46, 0.52) * shim * 0.55;
+    return col;
+  }
   float storm = uClimate.x, night = uClimate.y, volc = uClimate.z;
   vec3 col = skyBase(rd);
   float s = max(dot(rd, uSunDir), 0.0);
@@ -6919,7 +6932,7 @@ void main() {
   function compute(state, biome) {
     const w = state.weather, r = rig;
     const night = biome === 1 ? 1 : 0, storm = sat(Math.max((w.rainIntensity || 0) * 0.95, night * 0.8)), volc = sat(Math.max(w.ashIntensity || 0, biome === 2 ? 0.85 : 0));
-    r.climate[0] = storm * (1 - volc); r.climate[1] = night * (1 - volc); r.climate[2] = volc;
+    if (state.level && state.level.underwater) { r.climate[0] = -1; r.climate[1] = 0; r.climate[2] = 0; } else { r.climate[0] = storm * (1 - volc); r.climate[1] = night * (1 - volc); r.climate[2] = volc; }
     const L = w.lightning || 0, base = Math.max(0, w.sunIntensity - L * 3);       // the flash is added in the shader
     const smoke = [0.098, 0.112, 0.128], smokeH = [0.036, 0.036, 0.038], cool = [0.70, 0.79, 0.92];
     for (let i = 0; i < 3; i++) {
@@ -6952,7 +6965,7 @@ void main() {
     r.fill[0] = mix(0.42, 0.50, volc); r.fill[1] = mix(0.58, 0.56, volc); r.fill[2] = mix(0.86, 0.66, volc); r.fill[3] = Math.max(night * (1 - volc), volc * 0.55);
     r.lift = volc * 2.4;      // smoke: hero and walkers need their own light to stand out from the wall
     r.lightGain = mix(mix(7, 8.5, night), 7, volc);
-    r.fogStart = mix(19, 17, Math.max(storm, volc)); r.fogDensity = (w.fogDensity || 0) * mix(mix(1.215, 0.72, storm), 0.62, volc);
+    r.fogStart = (state.level && state.level.underwater) ? 18 : mix(19, 17, Math.max(storm, volc)); r.fogDensity = (state.level && state.level.underwater) ? (w.fogDensity || 0.022) : (w.fogDensity || 0) * mix(mix(1.215, 0.72, storm), 0.62, volc);
     r.penumbra = mix(mix(0.035, 0.16, storm), 0.12, volc);
     return r;
   }
@@ -7971,8 +7984,20 @@ void main() {
       if (!((state.weather.lightning || 0) > 0.01) || state.levelIndex !== this._envLevel) { Env.update(gl, state, _sunDirNorm); this._envLevel = state.levelIndex; }
       this._packLights(state);
       SMR.RenderBatches.fill(gl, 'casters', rq.shadows);
-      this._renderSkyVis(gl, state);
-      this._renderShadowPass(gl);
+      if (state.level && state.level.underwater) {
+        if (!this._seaShadowCleared) {
+          this._seaShadowCleared = true;
+          for (const fbo of [this._shadowFbo, this._farFbo, this._visFbo]) {
+            if (!fbo) continue;
+            gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.depthMask(true); gl.clearDepth(1.0); gl.clear(gl.DEPTH_BUFFER_BIT);
+          }
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        }
+      } else {
+        this._seaShadowCleared = false;
+        this._renderSkyVis(gl, state);
+        this._renderShadowPass(gl);
+      }
 
       // 2. Begin HDR Scene Pass (handoff to PostFX if present, else default framebuffer)
       const hasPostFX = !!(
@@ -8012,11 +8037,12 @@ void main() {
       // A small positive offset protects the colour pass from its own depth
       // prepass. Metal may otherwise round identical coplanar depths in
       // opposite directions in a few 32 px tiles at grazing angles.
-      if(this.prepass){gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(.035,2);}
-      if (this.prepass) { RB.drawView(gl, instOpaque, bindInstShadow, this, true); RB.draw(gl, true, false, instOpaque, bindInstShadow, this); }
+      const doPre = this.prepass && !(state.level && state.level.underwater);
+      if(doPre){gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(.035,2);}
+      if (doPre) { RB.drawView(gl, instOpaque, bindInstShadow, this, true); RB.draw(gl, true, false, instOpaque, bindInstShadow, this); }
       if (rq.opaque.length > 1) rq.opaque.sort(compareOpaqueItems);
-      RB.fill(gl, 'opaque', rq.opaque); if (this.prepass) RB.drawDepth(gl, 'opaque', bindInstShadow, this);
-      if(this.prepass)gl.disable(gl.POLYGON_OFFSET_FILL);
+      RB.fill(gl, 'opaque', rq.opaque); if (doPre) RB.drawDepth(gl, 'opaque', bindInstShadow, this);
+      if(doPre)gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.colorMask(true, true, true, true); gl.depthFunc(gl.LEQUAL);
 
       this._uploadFrameUniforms(gl, state, this._castProg, this._castU); setBenders(gl, this._castU);
@@ -15543,6 +15569,7 @@ function plantLevel(idx,L){
  else if(idx===2&&typeof foundryGarden==='function')foundryGarden(L);
  locate(L,idx);
  City.reset(L,idx===3?0:idx);
+ if(L.underwater){orchard.clear();}
  for(let [key,b] of orchard){
   if(!b.list.length)continue;
   // One instanced batch for each species; the renderer culls by sorted chunks.
@@ -19183,7 +19210,7 @@ const City=SMR.City={
 function dated(t,x,d){return clamp((t-x)/d)}
 const district=SMR.Engine.registerSystem('workingCity',86,{
  fixedUpdate(dt){
-   if(!State.level||!State.player||State.frozen||State.inspectorHold)return;
+   if(!State.level||!State.player||State.frozen||State.inspectorHold||State.level.underwater)return;
    flexFloor(dt);stepStandards(dt);rotateBridge(dt);
    if(typeof stepIndustry==='function')stepIndustry(dt);
    if(typeof stepFires==='function')stepFires(dt);
@@ -19191,6 +19218,7 @@ const district=SMR.Engine.registerSystem('workingCity',86,{
    reactiveFrames(dt)
  },
  submitRender(alpha){
+   if(State.level?.underwater)return;
    drawQuays(alpha);drawLift(alpha);drawStandards();drawLock(alpha);
    if(typeof drawIndustry==='function')drawIndustry(alpha);
    if(typeof drawBlockTrains==='function')drawBlockTrains(alpha);
@@ -28697,10 +28725,10 @@ void main(){
       _copyPreset(_target, PRESETS.clear);
       _target.type = 'mist';
       _target.wetness = 0.35; _target.windX = 0.4; _target.windGustAmp = 0.2;
-      _target.fogDensity = 0.075; M.v3Copy(_target.fogColor, [0.05, 0.36, 0.52]);
-      M.v3Copy(_target.sunColor, [0.55, 0.85, 1.0]); _target.sunIntensity = 2.4;
-      M.v3Copy(_target.ambientSky, [0.18, 0.5, 0.7]); M.v3Copy(_target.ambientGround, [0.08, 0.2, 0.26]);
-      _target.mistMotes = 0.6;
+      _target.fogDensity = 0.022; M.v3Copy(_target.fogColor, [0.03, 0.22, 0.38]);
+      M.v3Copy(_target.sunColor, [0.78, 0.96, 1.0]); _target.sunIntensity = 2.65;
+      M.v3Copy(_target.ambientSky, [0.22, 0.56, 0.72]); M.v3Copy(_target.ambientGround, [0.06, 0.16, 0.24]);
+      _target.mistMotes = 0.0;
       if (SMR.SeaFX && SMR.SeaFX.weather) SMR.SeaFX.weather(_target);
       return;
     }
@@ -34817,7 +34845,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     mesh = pick(mesh, x, z);
     if (!MS.has(mesh)) return false; o = o || {};
     const mt = mat(material), sh = o.sh === undefined ? z > -9 && z < 2.5 && !NOCAST.test(mesh) : o.sh;
-    const key = 'set:' + [mesh, mt, o.moss || 0, o.sss || 0, o.em || 0, o.sway || 0, sh ? 1 : 0, o.uv || 1, o.wet === undefined ? '' : o.wet, Math.floor(x / CH)].join('|');
+    const key = 'set:' + [mesh, mt, o.moss || 0, o.sss || 0, o.em || 0, o.sway || 0, sh ? 1 : 0, o.uv || 1, o.wet === undefined ? '' : o.wet, li === 3 ? 0 : Math.floor(x / CH)].join('|');
     let g = G.get(key); if (!g) G.set(key, g = { mesh: mesh, material: mt, m: [], t: [], o: o, sh: sh });
     _last = g; M.quatFromEuler(o.rx || 0, ry || 0, o.rz || 0, _q); _p[0] = x; _p[1] = y; _p[2] = z;
     if (typeof s === 'number' || s === undefined) _s[0] = _s[1] = _s[2] = s === undefined ? 1 : s; else { _s[0] = s[0]; _s[1] = s[1]; _s[2] = s[2]; }
@@ -43420,17 +43448,16 @@ window.addEventListener('DOMContentLoaded', () => {
 </script>
 
 <script>
-// Sea zone visuals (phase 2a): water-surface ceiling, caustic patches, light shafts, rising bubbles.
-// All drawn as instanced batches inside the existing frame: no second pass, no custom shader.
+// Sea zone visuals (v2): subtle caustics, light shafts, rising bubbles (surface gradient is in skyFull).
+// All drawn as instanced batches inside the existing frame: no second pass, no transmission.
 (function () {
   'use strict';
   var SMR = window.SMR; if (!SMR) return;
   var M = SMR.Math, E = SMR.Engine;
   var _q = M.quatIdentity(), _p = [0, 0, 0], _s = [1, 1, 1], _m = M.mat4();
   function batch(mesh, material, cap, o) {
-    var b = Object.assign({ mesh: mesh, material: material, cap: cap, count: 0, castShadow: false,
+    return Object.assign({ mesh: mesh, material: material, cap: cap, count: 0, castShadow: false,
       mats: new Float32Array(cap * 16), tints: new Float32Array(cap * 4) }, o || {});
-    return b;
   }
   function put(b, x, y, z, rx, ry, rz, sx, sy, sz, c, a) {
     if (b.count >= b.cap) return;
@@ -43441,14 +43468,11 @@ window.addEventListener('DOMContentLoaded', () => {
     b.mats.set(_m, i * 16);
     b.tints[i * 4] = c[0]; b.tints[i * 4 + 1] = c[1]; b.tints[i * 4 + 2] = c[2]; b.tints[i * 4 + 3] = a === undefined ? 1 : a;
   }
-  var surface = batch('plane', 'fabric', 48, { transparent: true, emissiveBoost: 0.9 });
-  var back = batch('quad', 'cloud_soft', 12, { transparent: true, emissiveBoost: 0.55 });
-  var shimmer = batch('quad', 'cloud_soft', 24, { transparent: true, emissiveBoost: 1.1 });
-  var caustic = batch('sphere', 'fabric', 160, { transparent: true, emissiveBoost: 0.35 });
-  var shafts = batch('quad', 'fabric', 8, { transparent: true, emissiveBoost: 0.5 });
-  var bubbles = batch('sphere', 'fabric', 220, { transparent: true, emissiveBoost: 0.6 });
-  var NB = 90, pool = [];
-  for (var i = 0; i < NB; i++) pool.push({ on: false, x: 0, y: 0, z: 0, r: 0.1, v: 1, ph: 0 });
+  var caustic = batch('sphere', 'fabric', 120, { transparent: true, emissiveBoost: 0.28 });
+  var shafts = batch('quad', 'fabric', 6, { transparent: true, emissiveBoost: 0.35 });
+  var bubbles = batch('sphere', 'fabric', 180, { transparent: true, emissiveBoost: 0.55 });
+  var NB = 110, pool = [];
+  for (var i = 0; i < NB; i++) pool.push({ on: false, x: 0, y: 0, z: 0, r: 0.08, v: 1, ph: 0 });
   var next = 0, ambientT = 0, bursts = 0;
   function spawn(x, y, z, r, v) {
     var b = pool[next]; next = (next + 1) % NB;
@@ -43460,7 +43484,10 @@ window.addEventListener('DOMContentLoaded', () => {
     var p = (ev && ev.pos) || (S.player ? [S.player.x, S.player.y + 1, 0] : null);
     if (!p) return;
     bursts++;
-    for (var k = 0; k < 5; k++) spawn(p[0] - 0.3 + Math.random() * 0.6, p[1] + 0.4 + Math.random() * 0.4, (p[2] || 0) + 0.25, 0.05 + Math.random() * 0.06, 1.2 + Math.random());
+    for (var k = 0; k < 6; k++) {
+      spawn(p[0] - 0.32 + Math.random() * 0.64, p[1] + 0.35 + Math.random() * 0.45, (p[2] || 0) + 0.25,
+        0.055 + Math.random() * 0.075, 1.3 + Math.random() * 0.9);
+    }
   }
   if (SMR.Events && SMR.Events.on) SMR.Events.on('player:swim', onSwim);
 
@@ -43469,75 +43496,49 @@ window.addEventListener('DOMContentLoaded', () => {
     for (var i = 0; i < L.solids.length; i++) {
       var s = L.solids[i];
       if (s.invisible || x < s.x || x > s.x + s.w) continue;
-      var t = s.y + s.h;
-      if (t > top && t < 10.5) top = t;
+      var ty = s.y + s.h;
+      if (ty > top && ty < 10.5) top = ty;
     }
     return top;
   }
   var lastT = 0;
-  var HIDE = (location.search.match(/seahide=([a-z,]+)/) || [0, ''])[1];
   function draw(L, t) {
     var S = SMR.State, cam = S.camera, cx = cam.target[0];
     var dt = Math.min(0.05, Math.max(0, t - lastT)); lastT = t;
-    var top = L.seaCeiling || 12.5, surfY = top + 2.6;
-    // 1. Water surface seen from below: tiles that bob and shimmer.
-    surface.count = 0;
-    var x0 = Math.floor((cx - 26) / 7) * 7;
-    for (var x = x0; x < cx + 28; x += 7) {
-      for (var z = -21; z <= 7; z += 7) {
-        var w = Math.sin(t * 1.3 + x * 0.21 + z * 0.17), sh = 0.5 + 0.5 * Math.sin(t * 2.1 + x * 0.37 - z * 0.29);
-        put(surface, x + 3.5, surfY + w * 0.18, z + 3.5, w * 0.05, 0, Math.cos(t * 1.1 + x * 0.3) * 0.05, 7.05, 1, 7.05,
-          [0.75 + 0.45 * sh, 1.15 + 0.35 * sh, 1.3 + 0.35 * sh], 0.8);
-      }
-    }
-    if (HIDE.indexOf('surface') < 0) E.pushInstances(surface);
-    // Water backdrop far behind the reef: hides the open sky above the horizon.
-    back.count = 0;
-    // Backdrop just behind the reef (z=-7.5): farther walls were not visible from this camera.
-    put(back, cx, 9, -7.5, 0, 0, 0, 70, 26, 1, [0.10, 0.42, 0.62], 0.92);
-    // one push only: the renderer reads the batch later, a second fill would overwrite it
-    put(back, cx, 17.5, -7.4, 0, 0, 0, 70, 7, 1, [0.45, 0.85, 0.95], 0.55);
-    E.pushInstances(back);
-    // Shimmer of the surface, high on the backdrop: wavy lighter bands.
-    shimmer.count = 0;
-    for (var q = 0; q < 10; q++) {
-      var qx = cx - 27 + q * 6 + Math.sin(t * 0.7 + q) * 0.8;
-      var qy = 15.6 + Math.sin(t * 1.4 + q * 1.3) * 0.35;
-      put(shimmer, qx, qy, -7.3, 0, 0, Math.sin(t * 0.9 + q) * 0.12, 4.2, 0.22 + 0.12 * Math.sin(t * 2 + q), 1, [0.9, 1.25, 1.3], 0.35 + 0.2 * Math.sin(t * 1.7 + q * 0.8));
-    }
-    if (HIDE.indexOf('back') < 0) E.pushInstances(shimmer);
-    // 2. Caustics: soft light patches drifting over the seabed and rocks.
+    var top = L.seaCeiling || 12.5, surfY = top + 2.8;
+    // 1. Subtle caustic patches drifting over the seabed and rocks.
     caustic.count = 0;
-    var c0 = Math.floor((cx - 22) / 1.6) * 1.6;
-    for (var k = 0; k < 30; k++) {
-      var bx = c0 + k * 1.6, px = bx + ((t * 0.35 + k * 0.7) % 1.6) - 0.8;
-      for (var j = 0; j < 3; j++) {
-        var pz = -1.2 + j * 0.9 + Math.sin(t * 0.6 + k) * 0.3;
+    var c0 = Math.floor((cx - 18) / 1.9) * 1.9;
+    for (var k = 0; k < 20; k++) {
+      var bx = c0 + k * 1.9, px = bx + ((t * 0.32 + k * 0.7) % 1.9) - 0.95;
+      for (var j = 0; j < 2; j++) {
+        var pz = -0.9 + j * 1.1 + Math.sin(t * 0.55 + k) * 0.28;
         var fy = floorTop(L, px);
         if (fy < 0) continue;
-        var pulse = 0.5 + 0.5 * Math.sin(t * 2.4 + k * 1.7 + j * 2.3);
-        var size = 0.28 + 0.18 * pulse;
-        put(caustic, px + Math.sin(t * 0.9 + j + k) * 0.4, fy + 0.03, pz, 0, t * 0.2 + k, 0, size * 1.6, 0.04, size * 0.7,
-          [0.7, 1.05, 1.1], 0.16 + 0.14 * pulse);
+        var pulse = 0.5 + 0.5 * Math.sin(t * 2.2 + k * 1.7 + j * 2.3);
+        var size = 0.26 + 0.16 * pulse;
+        put(caustic, px + Math.sin(t * 0.8 + j + k) * 0.35, fy + 0.03, pz, 0, t * 0.18 + k, 0,
+          size * 1.55, 0.03, size * 0.65, [0.52, 0.98, 1.08], 0.11 + 0.11 * pulse);
       }
     }
-    if (HIDE.indexOf('caustic') < 0) E.pushInstances(caustic);
-    // 3. Light shafts from the surface, slanted, slowly swaying.
+    if (caustic.count) E.pushInstances(caustic);
+    // 2. Subtle slanted light shafts from the surface.
     shafts.count = 0;
-    var s0 = Math.floor((cx - 24) / 9) * 9;
-    for (var n = 0; n < 4; n++) {
-      var sx = s0 + n * 9 + 4;
-      var sway = Math.sin(t * 0.5 + n * 1.9) * 0.08;
-      var a = 0.10 + 0.06 * (0.5 + 0.5 * Math.sin(t * 0.8 + n));
-      put(shafts, sx, (surfY + 1.5) * 0.5, -3.2 - (n % 2) * 1.0, 0, 0, 0.28 + sway, 0.9 + (n % 3) * 0.35, surfY - 1.5, 1, [0.55, 0.95, 1.05], a * 1.3);
+    var s0 = Math.floor((cx - 22) / 12) * 12;
+    for (var n = 0; n < 3; n++) {
+      var sx = s0 + n * 12 + 5;
+      var sway = Math.sin(t * 0.45 + n * 1.9) * 0.06;
+      var a = 0.065 + 0.04 * (0.5 + 0.5 * Math.sin(t * 0.75 + n));
+      put(shafts, sx, (surfY + 1.8) * 0.5, -3.6 - (n % 2) * 1.2, 0, 0, 0.24 + sway,
+        0.95 + (n % 2) * 0.4, surfY - 1.4, 1, [0.42, 0.92, 1.02], a);
     }
-    if (HIDE.indexOf('shafts') < 0) E.pushInstances(shafts);
-    // 4. Bubbles: ambient columns plus bursts from swim strokes.
+    if (shafts.count) E.pushInstances(shafts);
+    // 3. Rising bubbles: ambient streams from the seabed plus bursts from swim strokes.
     ambientT -= dt;
     if (ambientT <= 0) {
-      ambientT = 0.22;
-      var ax = cx - 16 + Math.random() * 32, ay = floorTop(L, ax);
-      spawn(ax, Math.max(ay, 1.5) + 0.2, -1.5 + Math.random() * 2.2, 0.05 + Math.random() * 0.09, 0.9 + Math.random() * 0.8);
+      ambientT = 0.15;
+      var ax = cx - 15 + Math.random() * 30, ay = floorTop(L, ax);
+      spawn(ax, Math.max(ay, 1.5) + 0.2, -1.8 + Math.random() * 2.4, 0.06 + Math.random() * 0.09, 1.0 + Math.random() * 0.9);
     }
     bubbles.count = 0;
     for (var b = 0; b < NB; b++) {
@@ -43545,10 +43546,11 @@ window.addEventListener('DOMContentLoaded', () => {
       if (!o.on) continue;
       o.y += o.v * dt;
       if (o.y > surfY - 0.2) { o.on = false; continue; }
-      var wob = Math.sin(t * 3 + o.ph) * 0.12;
-      put(bubbles, o.x + wob, o.y, o.z, 0, 0, 0, o.r, o.r * 1.1, o.r, [1.1, 1.35, 1.45], 0.45);
+      var wob = Math.sin(t * 3.2 + o.ph) * 0.14;
+      var sc = o.r * (1 + 0.08 * Math.sin(t * 5 + o.ph));
+      put(bubbles, o.x + wob, o.y, o.z, 0, 0, 0, sc, sc * 1.12, sc, [0.88, 1.20, 1.32], 0.52);
     }
-    if (HIDE.indexOf('bubbles') < 0) E.pushInstances(bubbles);
+    if (bubbles.count) E.pushInstances(bubbles);
   }
   SMR.SeaFX = { weather: null, draw: draw, bursts: function () { return bursts; }, bubbles: function () { return pool.filter(function (b) { return b.on; }).length; } };
 })();
