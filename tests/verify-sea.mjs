@@ -274,7 +274,7 @@ function fpsTextOk(o) {
 }
 
 async function fpsCheck(browser, url, existingPlain = null) {
-  const plain = existingPlain ? await readFpsOverlay(existingPlain) : null;
+  const plain = existingPlain ? (existingPlain.plain || await readFpsOverlay(existingPlain)) : null;
   const out = { without: plain, with: null };
   for (const enabled of (existingPlain ? [true] : [false, true])) {
     const ctx = await browser.newContext({ viewport: { width: 412, height: 915 } });
@@ -470,7 +470,9 @@ async function runFullSuite(browser, url, takeShots) {
   const lMax = Math.max(...Object.values(lDraws).map(v => v.draws));
   check('draws < 100 landscape (x=19,60,95)', lMax < 100 && lMax > 0, lDraws);
 
-  const dbg = await debugCheck(browser, url, true);
+  // Close the landscape game first: one WebGL game at a time loads faster on a busy machine.
+  await ctxL.close();
+  const dbg = await debugCheck(browser, url, true, logs);
   console.log('DEBUG_GUI', JSON.stringify(dbg));
   check('lil-gui seulement avec ?debug=1', dbg.ok, dbg);
   const fps = { without: fpsWithout, debugWithout: dbg.fpsWithout, with: dbg.fpsWith };
@@ -480,15 +482,16 @@ async function runFullSuite(browser, url, takeShots) {
 
   const realErrors = logs.filter(l => !/favicon/.test(l));
   check('0 erreur console/page/404', realErrors.length === 0, realErrors);
-  await ctxL.close();
+  if (!pageL.isClosed()) await ctxL.close();
   return failures;
 }
 
-async function debugCheck(browser, url, withFps = false) {
+async function debugCheck(browser, url, withFps = false, logs = null) {
   const out = { noDebugReqs: null, panel: 0, before: null, after: null, ok: false };
   for (const q of ['', '?debug=1']) {
     const ctx = await browser.newContext({ viewport: { width: 412, height: 915 } });
     const page = await ctx.newPage(); const reqs = [];
+    if (logs) attachLogs(page, logs);
     page.on('request', (r) => reqs.push(r.url()));
     await ready(page, url + q + (q && withFps ? '&fps=1' : ''));
     await page.evaluate(() => { SMR_TEST.startGame(3); });
@@ -564,7 +567,10 @@ async function runProveFail(browser) {
         detail = await characterLightCheck(browser, page);
         failed = !detail.ok && (detail.hair < 150 || detail.shirt < 75);
       } else if (key === 'fps' || key === 'fpsAlways') {
-        detail = await fpsCheck(browser, url);
+        await page.waitForTimeout(800);
+        const plain = await readFpsOverlay(page);
+        await ctx.close();
+        detail = await fpsCheck(browser, url, { plain });
         failed = !detail.ok;
       } else if (key === 'debug') {
         const d = await debugCheck(browser, url);
