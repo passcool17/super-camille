@@ -412,9 +412,7 @@ async function runFullSuite(browser, url, takeShots) {
   console.log('CHARACTER_LIGHT', JSON.stringify(light));
   check('Camille lisible sous plateforme x60', light.ok, light);
 
-  const fps = await fpsCheck(browser, url, page);
-  console.log('FPS_OVERLAY', JSON.stringify(fps));
-  check('compteur ?fps=1', fps.ok, fps);
+  const fpsWithout = await readFpsOverlay(page);
   await page.evaluate(() => SMR_TEST.startGame(3));
 
   // Contact damage + full traversal + medal
@@ -472,9 +470,13 @@ async function runFullSuite(browser, url, takeShots) {
   const lMax = Math.max(...Object.values(lDraws).map(v => v.draws));
   check('draws < 100 landscape (x=19,60,95)', lMax < 100 && lMax > 0, lDraws);
 
-  const dbg = await debugCheck(browser, url);
+  const dbg = await debugCheck(browser, url, true);
   console.log('DEBUG_GUI', JSON.stringify(dbg));
   check('lil-gui seulement avec ?debug=1', dbg.ok, dbg);
+  const fps = { without: fpsWithout, debugWithout: dbg.fpsWithout, with: dbg.fpsWith };
+  fps.ok = !fpsWithout.present && !!dbg.fpsWithout && !dbg.fpsWithout.present && fpsTextOk(dbg.fpsWith);
+  console.log('FPS_OVERLAY', JSON.stringify(fps));
+  check('compteur ?fps=1', fps.ok, fps);
 
   const realErrors = logs.filter(l => !/favicon/.test(l));
   check('0 erreur console/page/404', realErrors.length === 0, realErrors);
@@ -482,15 +484,19 @@ async function runFullSuite(browser, url, takeShots) {
   return failures;
 }
 
-async function debugCheck(browser, url) {
+async function debugCheck(browser, url, withFps = false) {
   const out = { noDebugReqs: null, panel: 0, before: null, after: null, ok: false };
   for (const q of ['', '?debug=1']) {
     const ctx = await browser.newContext({ viewport: { width: 412, height: 915 } });
     const page = await ctx.newPage(); const reqs = [];
     page.on('request', (r) => reqs.push(r.url()));
-    await ready(page, url + q);
+    await ready(page, url + q + (q && withFps ? '&fps=1' : ''));
     await page.evaluate(() => { SMR_TEST.startGame(3); });
     await page.waitForTimeout(1500);
+    if (withFps) {
+      if (q) await page.waitForFunction(() => /draws/.test(document.getElementById('smr-fps')?.textContent || ''), null, { timeout: 8000 }).catch(() => {});
+      out[q ? 'fpsWith' : 'fpsWithout'] = await readFpsOverlay(page);
+    }
     if (!q) out.noDebugReqs = reqs.filter((u) => /lil-gui/.test(u)).length;
     else {
       out.loaded = reqs.filter((u) => /lil-gui/.test(u)).length;
