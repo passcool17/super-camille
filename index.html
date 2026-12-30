@@ -42665,9 +42665,9 @@ window.addEventListener('DOMContentLoaded', () => {
 // Replaces the procedural harmonic pad. Volume via HTMLMediaElement.volume (reliable on mobile).
 (function(){
   var BASE='./assets/music/', VER='?v=suno1';
-  var LOOP={menu_titre:true,zone1_aqueduc:true,zone2_viaduc:true,zone3_fonderie:true,reussite_victoire:false,echec_defaite:false};
-  // ZONES[3] = sea zone placeholder until its own Suno track arrives.
-  var ZONES=['zone1_aqueduc','zone2_viaduc','zone3_fonderie','zone1_aqueduc'];
+  var LOOP={menu_titre:true,zone1_aqueduc:true,zone2_viaduc:true,zone3_fonderie:true,zone_recif:true,reussite_victoire:false,echec_defaite:false};
+  // ZONES[3] = sea zone: Récif des lucioles.
+  var ZONES=['zone1_aqueduc','zone2_viaduc','zone3_fonderie','zone_recif'];
   var VOL=0.39, DUCK=0.18, FADE=0.5;
   var els={}, gains={}, cur=null, gesture=false, hidden=false, lastMode=null, oneShotFor=null;
   function S(){ try{ return window.SMR && SMR.State; }catch(e){ return null; } }

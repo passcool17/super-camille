@@ -22,6 +22,7 @@
 
 ## Musique (Suno)
 - 6 pistes instrumentales générées avec Suno pour le compte `@passcool17` (PassCool_17), dans `assets/music/` : `menu_titre.mp3` (titre / menu, en boucle), `zone1_aqueduc.mp3`, `zone2_viaduc.mp3`, `zone3_fonderie.mp3` (en boucle), `reussite_victoire.mp3` (fin de zone / victoire, une fois), `echec_defaite.mp3` (partie terminée, une fois). MP3 stéréo 128 kb/s, environ -16 LUFS. Chargées avec `?v=suno1`.
+- 7e piste : `zone_recif.mp3` (Récif des lucioles, en boucle), piste Suno créée pour Pascal : https://suno.com/song/d18d821c-14aa-4650-a71f-c1082586fa9b. 103,55 s, MP3 128 kb/s, 44,1 kHz stéréo, -16,2 LUFS ; la fin est déjà fondue dans le début.
 - Licence : pistes créées sur Suno par/pour PassCool_17 ; usage selon les conditions Suno du compte.
 - Contrôleur `CamilleMusic` (fin de `index.html`) : éléments `<audio>` en flux (pas de décodage complet en mémoire), volume 0,39, fondus d’environ 0,5 s entre pistes, démarrage au premier geste. Suit le mode muet du jeu, se met en pause pendant la pause et quand l’onglet passe en arrière-plan, et baisse à 0,18 quand une voix de Camille parle.
 - L’ancien fond musical procédural (nappe harmonique « pad » de l’ambiance) est coupé pour ne jamais se superposer aux pistes Suno ; les effets sonores et les ambiances (brise, pluie, magma) restent.
@@ -118,7 +119,7 @@ Le chrono est strict : un temps égal à la cible ne donne pas la médaille.
 - Le noyau du récif compte pour la médaille Collectionneur mais pas dans le compteur de 3 noyaux de la campagne.
 - Médailles : Terminer la zone ; Collectionneur = noyau + 35 pièces sur 50 ; Chrono = moins de 80 s (traversée scriptée avec les créatures en 57,7 s, +40 %).
 - Décor phase 2 : fond d’eau derrière le récif avec scintillement en haut, 4 rais de lumière, caustiques au sol, bulles (gerbes à chaque brasse). Créatures repoussées par les rochers, le fond et les plateformes.
-- Musique provisoire : `zone1_aqueduc` (`ZONES[3]`), en attendant une piste Suno. Crochets phase 2 : `SMR.SeaFX.weather`, `SMR.SeaFX.draw`, événement `player:swim`.
+- Musique : `assets/music/zone_recif.mp3` (`ZONES[3]`), piste Suno créée pour Pascal : https://suno.com/song/d18d821c-14aa-4650-a71f-c1082586fa9b. Boucle sur tout le fichier (103,55 s). Crochets phase 2 : `SMR.SeaFX.weather`, `SMR.SeaFX.draw`, événement `player:swim`.
 - Vérification : `node tests/verify-sea.mjs` (aussi `--prove-fail`, qui inverse la brasse dans la page servie et doit faire échouer le test). Captures : `previews/sea-p1-412x915.png`, `previews/sea-p1-title-915x412.png`.
 
 ## Prochaines étapes
