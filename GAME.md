@@ -138,9 +138,9 @@ Le chrono est strict : un temps égal à la cible ne donne pas la médaille.
 Corrections après la QA de 24f053e. Le jeu reste inchangé dans les autres zones ; fleurs d'origine, absence de pouvoir de feu au départ et version gelée v100 conservés.
 - **Passage bas x 26–44** : rocher x 28 abaissé (hauteur 3,6 → 2,4) ; pièces x 27–31,2 à y 5,5–5,7 (avant, arc montant jusqu'à y 7,6) ; pièces au-dessus du trou x 36,2–39,8 à y 5,1–5,2. Poisson de x 24 déplacé entre x 21 et 24,6 ; méduses à x 33,4 (y 10,1, amplitude 0,7) et x 43,2 (y 10,0, amplitude 0,7) ; poisson de x 38 à y 9,0. Les créatures restent dangereuses sur la route haute.
 - **Camille sous les plateformes** : lumière d'appoint limitée aux parties sombres de Camille, seulement dans le Récif, sans appel de dessin supplémentaire. Luminosité cheveux / chandail à x 60 : test automatique 93,7 / 23,3 → 179,6 / 86,4 (seuils 150 / 75). QA sur 24f053e avait mesuré 95 / 42 avec ses propres zones de mesure.
-- **\`?fps=1\`** : compteur facultatif (HTML, aucun rendu supplémentaire) affichant fps, durée d'image en ms, appels de dessin et triangles ; le niveau GPU s'affiche s'il est connu. Ce jeu n'intègre pas detect-gpu. Absent sans le paramètre.
-- Vérification : nouveaux contrôles dans \`tests/verify-sea.mjs\` ; \`--prove-fail --only coins,light,fps,fpsAlways\` rétablit l'ancien comportement pour démontrer leur échec. Le pilotage simple (droite + nage) survit mais manque plusieurs pièces ; le pilotage qui utilise aussi la plongée ramasse les 8 pièces.
-- Captures prévues : \`previews/recif-v2b-live-412x915.png\` (x 60), \`previews/recif-v2b-live-915x412.png\`, \`previews/recif-v2b-live-passage-412x915.png\`.
+- **`?fps=1`** : compteur facultatif (HTML, aucun rendu supplémentaire) affichant fps, durée d'image en ms, appels de dessin et triangles ; le niveau GPU s'affiche s'il est connu. Ce jeu n'intègre pas detect-gpu. Absent sans le paramètre.
+- Vérification : nouveaux contrôles dans `tests/verify-sea.mjs` ; `--prove-fail --only coins,light,fps,fpsAlways` rétablit l'ancien comportement pour démontrer leur échec. Le pilotage simple (droite + nage) survit mais manque plusieurs pièces ; le pilotage qui utilise aussi la plongée ramasse les 8 pièces.
+- Captures prévues : `previews/recif-v2b-live-412x915.png` (x 60), `previews/recif-v2b-live-915x412.png`, `previews/recif-v2b-live-passage-412x915.png`.
 
 ## Prochaines étapes
 1. Validation mobile par `Testeur QA · jeux & apps` (412×915 portrait et 915×412 paysage, directions du pad, textes français, console et réseau).
