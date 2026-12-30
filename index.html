@@ -43642,5 +43642,33 @@ window.addEventListener('DOMContentLoaded', () => {
   }).catch(function (e) { console.error('[SeaDebug] lil-gui:', e); });
 })();
 </script>
+<script>
+// Optional performance overlay: ?fps=1 (combinable with other parameters). No extra rendering.
+(function () {
+  'use strict';
+  if (new URLSearchParams(location.search).get('fps') !== '1') return;
+  function init() {
+    var el = document.createElement('div');
+    el.id = 'smr-fps';
+    el.setAttribute('aria-live', 'off');
+    el.style.cssText = 'position:fixed;left:50%;top:calc(68px + env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:100000;pointer-events:none;padding:4px 8px;border-radius:6px;background:rgba(4,16,28,.82);color:#fff;font:600 11px/1.35 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre;text-align:center;max-width:calc(100vw - 16px);box-sizing:border-box;font-variant-numeric:tabular-nums;';
+    el.textContent = '… fps';
+    document.body.appendChild(el);
+    setInterval(function () {
+      var S = window.SMR;
+      var m = S && S.State && S.State.metrics;
+      if (!m) return;
+      var g = S.gpuTier !== undefined ? S.gpuTier : (m.gpuTier !== undefined ? m.gpuTier : S.GPU && S.GPU.tier);
+      if (g && typeof g === 'object' && g.tier !== undefined) g = g.tier;
+      var text = Math.round(m.fps || 0) + ' fps · ' + Number(m.frameMs || 0).toFixed(1) + ' ms\n' +
+        Math.round(m.drawCalls || 0) + ' draws · ' + Math.round(m.triangles || 0) + ' tris';
+      if (typeof g === 'number' && isFinite(g)) text += '\nGPU tier ' + g;
+      if (el.textContent !== text) el.textContent = text;
+    }, 500);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+<\/script>
 </body>
 </html>
