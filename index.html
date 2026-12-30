@@ -28693,7 +28693,7 @@ void main(){
       _copyPreset(_target, PRESETS.clear);
       _target.type = 'mist';
       _target.wetness = 0.35; _target.windX = 0.4; _target.windGustAmp = 0.2;
-      _target.fogDensity = 0.012; M.v3Copy(_target.fogColor, [0.06, 0.32, 0.45]);
+      _target.fogDensity = 0.075; M.v3Copy(_target.fogColor, [0.05, 0.36, 0.52]);
       M.v3Copy(_target.sunColor, [0.55, 0.85, 1.0]); _target.sunIntensity = 2.4;
       M.v3Copy(_target.ambientSky, [0.18, 0.5, 0.7]); M.v3Copy(_target.ambientGround, [0.08, 0.2, 0.26]);
       _target.mistMotes = 0.6;
@@ -43381,5 +43381,139 @@ window.addEventListener('DOMContentLoaded', () => {
 })();
 </script>
 
+<script>
+// Sea zone visuals (phase 2a): water-surface ceiling, caustic patches, light shafts, rising bubbles.
+// All drawn as instanced batches inside the existing frame: no second pass, no custom shader.
+(function () {
+  'use strict';
+  var SMR = window.SMR; if (!SMR) return;
+  var M = SMR.Math, E = SMR.Engine;
+  var _q = M.quatIdentity(), _p = [0, 0, 0], _s = [1, 1, 1], _m = M.mat4();
+  function batch(mesh, material, cap, o) {
+    var b = Object.assign({ mesh: mesh, material: material, cap: cap, count: 0, castShadow: false,
+      mats: new Float32Array(cap * 16), tints: new Float32Array(cap * 4) }, o || {});
+    return b;
+  }
+  function put(b, x, y, z, rx, ry, rz, sx, sy, sz, c, a) {
+    if (b.count >= b.cap) return;
+    var i = b.count++;
+    M.quatFromEuler(rx, ry, rz, _q);
+    _p[0] = x; _p[1] = y; _p[2] = z; _s[0] = sx; _s[1] = sy; _s[2] = sz;
+    M.mat4TRS(_m, _p, _q, _s);
+    b.mats.set(_m, i * 16);
+    b.tints[i * 4] = c[0]; b.tints[i * 4 + 1] = c[1]; b.tints[i * 4 + 2] = c[2]; b.tints[i * 4 + 3] = a === undefined ? 1 : a;
+  }
+  var surface = batch('plane', 'fabric', 48, { transparent: true, emissiveBoost: 0.9 });
+  var back = batch('quad', 'fabric', 12, { transparent: true, emissiveBoost: 0.55 });
+  var shimmer = batch('quad', 'fabric', 24, { transparent: true, emissiveBoost: 1.1 });
+  var caustic = batch('sphere', 'fabric', 160, { transparent: true, emissiveBoost: 0.35 });
+  var shafts = batch('quad', 'fabric', 8, { transparent: true, emissiveBoost: 0.5 });
+  var bubbles = batch('sphere', 'fabric', 220, { transparent: true, emissiveBoost: 0.6 });
+  var NB = 90, pool = [];
+  for (var i = 0; i < NB; i++) pool.push({ on: false, x: 0, y: 0, z: 0, r: 0.1, v: 1, ph: 0 });
+  var next = 0, ambientT = 0, bursts = 0;
+  function spawn(x, y, z, r, v) {
+    var b = pool[next]; next = (next + 1) % NB;
+    b.on = true; b.x = x; b.y = y; b.z = z; b.r = r; b.v = v; b.ph = Math.random() * 6.28;
+  }
+  function onSwim(ev) {
+    var S = SMR.State, L = S && S.level;
+    if (!L || !L.underwater) return;
+    var p = (ev && ev.pos) || (S.player ? [S.player.x, S.player.y + 1, 0] : null);
+    if (!p) return;
+    bursts++;
+    for (var k = 0; k < 5; k++) spawn(p[0] - 0.3 + Math.random() * 0.6, p[1] + 0.4 + Math.random() * 0.4, (p[2] || 0) + 0.25, 0.05 + Math.random() * 0.06, 1.2 + Math.random());
+  }
+  if (SMR.Events && SMR.Events.on) SMR.Events.on('player:swim', onSwim);
+
+  function floorTop(L, x) {
+    var top = -8;
+    for (var i = 0; i < L.solids.length; i++) {
+      var s = L.solids[i];
+      if (s.invisible || x < s.x || x > s.x + s.w) continue;
+      var t = s.y + s.h;
+      if (t > top && t < 10.5) top = t;
+    }
+    return top;
+  }
+  var lastT = 0;
+  var HIDE = (location.search.match(/seahide=([a-z,]+)/) || [0, ''])[1];
+  function draw(L, t) {
+    var S = SMR.State, cam = S.camera, cx = cam.target[0];
+    var dt = Math.min(0.05, Math.max(0, t - lastT)); lastT = t;
+    var top = L.seaCeiling || 12.5, surfY = top + 2.6;
+    // 1. Water surface seen from below: tiles that bob and shimmer.
+    surface.count = 0;
+    var x0 = Math.floor((cx - 26) / 7) * 7;
+    for (var x = x0; x < cx + 28; x += 7) {
+      for (var z = -21; z <= 7; z += 7) {
+        var w = Math.sin(t * 1.3 + x * 0.21 + z * 0.17), sh = 0.5 + 0.5 * Math.sin(t * 2.1 + x * 0.37 - z * 0.29);
+        put(surface, x + 3.5, surfY + w * 0.18, z + 3.5, w * 0.05, 0, Math.cos(t * 1.1 + x * 0.3) * 0.05, 7.05, 1, 7.05,
+          [0.75 + 0.45 * sh, 1.15 + 0.35 * sh, 1.3 + 0.35 * sh], 0.8);
+      }
+    }
+    if (HIDE.indexOf('surface') < 0) E.pushInstances(surface);
+    // Water backdrop far behind the reef: hides the open sky above the horizon.
+    back.count = 0;
+    // Backdrop just behind the reef (z=-7.5): farther walls were not visible from this camera.
+    put(back, cx, 9, -7.5, 0, 0, 0, 70, 26, 1, [0.10, 0.42, 0.62], 0.92);
+    // one push only: the renderer reads the batch later, a second fill would overwrite it
+    put(back, cx, 17.5, -7.4, 0, 0, 0, 70, 7, 1, [0.45, 0.85, 0.95], 0.55);
+    E.pushInstances(back);
+    // Shimmer of the surface, high on the backdrop: wavy lighter bands.
+    shimmer.count = 0;
+    for (var q = 0; q < 10; q++) {
+      var qx = cx - 27 + q * 6 + Math.sin(t * 0.7 + q) * 0.8;
+      var qy = 15.6 + Math.sin(t * 1.4 + q * 1.3) * 0.35;
+      put(shimmer, qx, qy, -7.3, 0, 0, Math.sin(t * 0.9 + q) * 0.12, 4.2, 0.22 + 0.12 * Math.sin(t * 2 + q), 1, [0.9, 1.25, 1.3], 0.35 + 0.2 * Math.sin(t * 1.7 + q * 0.8));
+    }
+    if (HIDE.indexOf('back') < 0) E.pushInstances(shimmer);
+    // 2. Caustics: soft light patches drifting over the seabed and rocks.
+    caustic.count = 0;
+    var c0 = Math.floor((cx - 22) / 1.6) * 1.6;
+    for (var k = 0; k < 30; k++) {
+      var bx = c0 + k * 1.6, px = bx + ((t * 0.35 + k * 0.7) % 1.6) - 0.8;
+      for (var j = 0; j < 3; j++) {
+        var pz = -1.2 + j * 0.9 + Math.sin(t * 0.6 + k) * 0.3;
+        var fy = floorTop(L, px);
+        if (fy < 0) continue;
+        var pulse = 0.5 + 0.5 * Math.sin(t * 2.4 + k * 1.7 + j * 2.3);
+        var size = 0.28 + 0.18 * pulse;
+        put(caustic, px + Math.sin(t * 0.9 + j + k) * 0.4, fy + 0.03, pz, 0, t * 0.2 + k, 0, size * 1.6, 0.04, size * 0.7,
+          [0.7, 1.05, 1.1], 0.16 + 0.14 * pulse);
+      }
+    }
+    if (HIDE.indexOf('caustic') < 0) E.pushInstances(caustic);
+    // 3. Light shafts from the surface, slanted, slowly swaying.
+    shafts.count = 0;
+    var s0 = Math.floor((cx - 24) / 9) * 9;
+    for (var n = 0; n < 4; n++) {
+      var sx = s0 + n * 9 + 4;
+      var sway = Math.sin(t * 0.5 + n * 1.9) * 0.08;
+      var a = 0.10 + 0.06 * (0.5 + 0.5 * Math.sin(t * 0.8 + n));
+      put(shafts, sx, (surfY + 1.5) * 0.5, -3.2 - (n % 2) * 1.0, 0, 0, 0.28 + sway, 0.9 + (n % 3) * 0.35, surfY - 1.5, 1, [0.55, 0.95, 1.05], a * 1.3);
+    }
+    if (HIDE.indexOf('shafts') < 0) E.pushInstances(shafts);
+    // 4. Bubbles: ambient columns plus bursts from swim strokes.
+    ambientT -= dt;
+    if (ambientT <= 0) {
+      ambientT = 0.22;
+      var ax = cx - 16 + Math.random() * 32, ay = floorTop(L, ax);
+      spawn(ax, Math.max(ay, 1.5) + 0.2, -1.5 + Math.random() * 2.2, 0.05 + Math.random() * 0.09, 0.9 + Math.random() * 0.8);
+    }
+    bubbles.count = 0;
+    for (var b = 0; b < NB; b++) {
+      var o = pool[b];
+      if (!o.on) continue;
+      o.y += o.v * dt;
+      if (o.y > surfY - 0.2) { o.on = false; continue; }
+      var wob = Math.sin(t * 3 + o.ph) * 0.12;
+      put(bubbles, o.x + wob, o.y, o.z, 0, 0, 0, o.r, o.r * 1.1, o.r, [1.1, 1.35, 1.45], 0.45);
+    }
+    if (HIDE.indexOf('bubbles') < 0) E.pushInstances(bubbles);
+  }
+  SMR.SeaFX = { weather: null, draw: draw, bursts: function () { return bursts; }, bubbles: function () { return pool.filter(function (b) { return b.on; }).length; } };
+})();
+</script>
 </body>
 </html>
