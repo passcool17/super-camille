@@ -13258,30 +13258,6 @@ void main(){
           if (data.triCount <= target) break;
         }
       }
-      if (!detail && greenery && data.triCount > 450) {
-        // Keep the larger surfaces and an even distribution of small leaves.
-        const idx = data.indices, v = data.vertices, ntri = data.triCount;
-        const areas = new Float32Array(ntri);
-        for (let t = 0; t < ntri; t++) {
-          const a = idx[t*3]*12, b = idx[t*3+1]*12, c = idx[t*3+2]*12;
-          const ux=v[b]-v[a], uy=v[b+1]-v[a+1], uz=v[b+2]-v[a+2];
-          const vx=v[c]-v[a], vy=v[c+1]-v[a+1], vz=v[c+2]-v[a+2];
-          areas[t]=Math.hypot(uy*vz-uz*vy, uz*vx-ux*vz, ux*vy-uy*vx);
-        }
-        const sorted=Array.from(areas).sort((a,b)=>b-a);
-        const keepLarge=Math.floor(ntri*0.35), threshold=sorted[Math.max(0,keepLarge-1)] || 0;
-        const out=[];
-        for(let t=0;t<ntri;t++){
-          if(areas[t]>=threshold || ((Math.imul(t+1,2654435761)>>>0)%100)<40)
-            out.push(idx[t*3],idx[t*3+1],idx[t*3+2]);
-        }
-        // Compact vertices so packing does not upload unused geometry.
-        const remap=new Int32Array(data.vertexCount).fill(-1), used=[];
-        for(let i=0;i<out.length;i++){const k=out[i];if(remap[k]<0){remap[k]=used.length;used.push(k);}out[i]=remap[k];}
-        const verts=new Float32Array(used.length*12);
-        for(let i=0;i<used.length;i++)verts.set(v.subarray(used[i]*12,used[i]*12+12),i*12);
-        data={vertices:verts,indices:new Uint32Array(out),use32:true,vertexCount:used.length,indexCount:out.length,triCount:out.length/3,bounds:raw.bounds};
-      }
     }
     _s20Data.set(key, { source: gpu, data });
     return data;
@@ -13310,30 +13286,70 @@ void main(){
       if (!data || !gpu || gpu._s20Mutable || data.triCount < 60) return data;
       const key = name + ':decor', old = _s20Data.get(key);
       if (old && old.source === gpu && old.base === data) return old.data;
-      const idx = data.indices, v = data.vertices, ntri = data.triCount;
-      const order = Array.from({length:ntri}, (_,t)=>t);
-      const areas = new Float32Array(ntri);
+      const idx = data.indices, v = data.vertices, n = data.vertexCount, ntri = data.triCount;
+      // Thin whole small leaves and shoots, never individual triangles from a
+      // continuous surface. Retained small pieces are enlarged to preserve cover.
+      const parent = new Int32Array(n);
+      for (let i=0;i<n;i++) parent[i]=i;
+      const find = function(x){while(parent[x]!==x){parent[x]=parent[parent[x]];x=parent[x];}return x;};
+      const join = function(x,y){x=find(x);y=find(y);if(x!==y)parent[y]=x;};
+      const positions=new Map();
+      for(let i=0;i<n;i++){
+        const o=i*12,k=Math.round(v[o]*10000)+','+Math.round(v[o+1]*10000)+','+Math.round(v[o+2]*10000);
+        const prev=positions.get(k);
+        if(prev===undefined)positions.set(k,i);else join(prev,i);
+      }
+      for(let t=0;t<idx.length;t+=3){join(idx[t],idx[t+1]);join(idx[t],idx[t+2]);}
+      const comps=new Map();
       for(let t=0;t<ntri;t++){
-        const a=idx[t*3]*12,b=idx[t*3+1]*12,c=idx[t*3+2]*12;
+        const c=find(idx[t*3]);
+        let q=comps.get(c);
+        if(!q)comps.set(c,q={tris:0,area:0,x:0,y:0,z:0,id:comps.size});
+        const a=idx[t*3]*12,b=idx[t*3+1]*12,d=idx[t*3+2]*12;
         const ux=v[b]-v[a],uy=v[b+1]-v[a+1],uz=v[b+2]-v[a+2];
-        const vx=v[c]-v[a],vy=v[c+1]-v[a+1],vz=v[c+2]-v[a+2];
-        areas[t]=Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx);
+        const vx=v[d]-v[a],vy=v[d+1]-v[a+1],vz=v[d+2]-v[a+2];
+        const area=Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx);
+        q.tris++;q.area+=area;
+        q.x+=(v[a]+v[b]+v[d])*area/3;q.y+=(v[a+1]+v[b+1]+v[d+1])*area/3;q.z+=(v[a+2]+v[b+2]+v[d+2])*area/3;
       }
-      order.sort((a,b)=>areas[b]-areas[a] || a-b);
-      const keep=new Uint8Array(ntri), large=Math.ceil(ntri*0.25);
-      for(let i=0;i<ntri;i++){
-        const t=order[i];
-        if(i<large || ((Math.imul(t+11,2654435761)>>>0)%100)<32)keep[t]=1;
+      const list=Array.from(comps.values()).sort((a,b)=>b.area-a.area || a.id-b.id);
+      let total=0;
+      for(const q of list)total+=q.area;
+      let cumulative=0;
+      for(const q of list){
+        // Preserve the largest pieces, which define the main shapes.
+        const major=cumulative < total*0.35;
+        cumulative+=q.area;
+        q.keep=major || ((Math.imul(q.id+11,2654435761)>>>0)%100)<35;
+        q.scale=major?1:1.45;
+        if(q.area>0){q.x/=q.area;q.y/=q.area;q.z/=q.area;}else q.scale=1;
       }
-      const out=[],remap=new Int32Array(data.vertexCount).fill(-1),used=[];
-      for(let t=0;t<ntri;t++)if(keep[t])for(let j=0;j<3;j++){
-        const k=idx[t*3+j];
-        if(remap[k]<0){remap[k]=used.length;used.push(k);}
-        out.push(remap[k]);
+      const out=[],remap=new Int32Array(n).fill(-1),verts=[];
+      for(let t=0;t<ntri;t++){
+        const q=comps.get(find(idx[t*3]));
+        if(!q.keep)continue;
+        for(let j=0;j<3;j++){
+          const k=idx[t*3+j];
+          if(remap[k]<0){
+            remap[k]=verts.length/12;
+            for(let f=0;f<12;f++){
+              let value=v[k*12+f];
+              if(f<3&&q.scale!==1){const center=f===0?q.x:f===1?q.y:q.z;value=center+(value-center)*q.scale;}
+              verts.push(value);
+            }
+          }
+          out.push(remap[k]);
+        }
       }
-      const vertices=new Float32Array(used.length*12);
-      for(let i=0;i<used.length;i++)vertices.set(v.subarray(used[i]*12,used[i]*12+12),i*12);
-      const result={vertices,indices:new Uint32Array(out),use32:true,vertexCount:used.length,indexCount:out.length,triCount:out.length/3,bounds:data.bounds};
+      let result={vertices:new Float32Array(verts),indices:new Uint32Array(out),use32:true,vertexCount:verts.length/12,indexCount:out.length,triCount:out.length/3,bounds:data.bounds};
+      // A mostly connected plant can still be simplified by clustering.
+      if(result.triCount>data.triCount*0.7){
+        for(const res of [10,7,5]){
+          const c=_s20Cluster(result,res,true);
+          if(c.triCount>0&&c.triCount<result.triCount)result=c;
+          if(result.triCount<=data.triCount*0.6)break;
+        }
+      }
       _s20Data.set(key,{source:gpu,base:data,data:result});
       return result;
     },
