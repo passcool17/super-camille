@@ -57,6 +57,7 @@
   #smr-boot-status{color:#c3c9cd;font-size:clamp(13px,1.51vmin,16px);max-width:min(32ch,85vw);line-height:1.5;letter-spacing:.006em}
   #smr-boot-retry{cursor:pointer;font-size:15px;font-family:inherit;padding:12px 30px;font-weight:720;letter-spacing:.01em;border-radius:11px;border:0;background:#ffca59;color:#37200c}
 </style>
+<link rel="manifest" href="./manifest.webmanifest">
 </head>
 <body>
 <canvas id="game-canvas" aria-label="Super Camille : Réalisme. Déplace-toi avec A et D ou les flèches. Espace pour sauter, Maj pour courir, P pour mettre en pause."></canvas>
@@ -43668,6 +43669,244 @@ window.addEventListener('DOMContentLoaded', () => {
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
+})();
+</script>
+<style id="smr-fullscreen-style">
+#game-canvas { width:100%; height:100%; }
+.smr-fs-btn, #smr-hud-root #smr-title-overlay .cc-tools .smr-fs-btn {
+ box-sizing:border-box; width:44px; height:44px; min-width:44px; min-height:44px;
+ padding:0; flex:0 0 auto; display:inline-flex; align-items:center; justify-content:center; gap:8px;
+ border:1px solid rgba(255,241,200,.38); border-radius:50%;
+ background:rgba(13,20,25,.86); color:#fff6e4; cursor:pointer; touch-action:manipulation;
+ -webkit-tap-highlight-color:transparent; pointer-events:auto;
+ box-shadow:0 2px 8px rgba(0,0,0,.25); font:700 13px/1 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;
+}
+.smr-fs-btn[hidden] { display:none !important; }
+.smr-fs-btn svg { width:21px; height:21px; display:block; pointer-events:none; }
+.smr-fs-btn:hover { color:#ffce69; background:rgba(36,38,42,.94); }
+.smr-fs-btn:focus-visible { outline:3px solid #fff3b9; outline-offset:3px; }
+.smr-fs-btn[data-active="true"] { border-color:#ffce70; color:#ffce70; }
+#smr-fs-game { position:fixed; top:calc(max(2.78vh,env(safe-area-inset-top),14px) + 54px); right:max(2vw,env(safe-area-inset-right),17px); z-index:40; }
+#smr-fs-hint { position:fixed; left:50%; top:50%; transform:translate(-50%,-50%); z-index:100001;
+ box-sizing:border-box; width:max-content; max-width:calc(100vw - 32px); padding:12px 16px; border-radius:10px;
+ background:rgba(13,20,25,.95); color:#fff6e4; border:1px solid rgba(255,241,200,.38);
+ font:600 14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif; text-align:center; pointer-events:none; }
+#smr-fs-hint[hidden] { display:none; }
+</style>
+<script>
+// Fullscreen toggle: title screen and in-game HUD.
+(function () {
+ 'use strict';
+ var SMR = window.SMR || {};
+ var doc = document, root = doc.documentElement;
+ var titleBtn = null, gameBtn = null, hint = null, hintTimer = 0, timers = [];
+ var wasActive = false, pending = false, pendingAt = 0, observer = null;
+
+ function current() { return doc.fullscreenElement || doc.webkitFullscreenElement || doc.webkitCurrentFullScreenElement || null; }
+ function supported() {
+   if (root.requestFullscreen && doc.fullscreenEnabled !== false) return true;
+   if (root.webkitRequestFullscreen && doc.webkitFullscreenEnabled !== false) return true;
+   return false;
+ }
+ function icon(active) {
+   var d = active
+     ? 'M8 3v5H3M16 3v5h5M8 21v-5H3M16 21v-5h5'
+     : 'M3 8V3h5M16 3h5v5M3 16v5h5M21 16v5h-5';
+   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="' + d + '"/></svg>';
+ }
+ function showHint(text) {
+   if (!hint) return;
+   hint.textContent = text;
+   hint.hidden = false;
+   clearTimeout(hintTimer);
+   hintTimer = setTimeout(function () { hint.hidden = true; }, 3500);
+ }
+ function unlock() {
+   try {
+     var o = window.screen && window.screen.orientation;
+     if (o && typeof o.unlock === 'function') o.unlock();
+   } catch (_) {}
+ }
+ var lockRequested = false;
+ function lockLandscape() {
+   if (lockRequested || !current()) return;
+   lockRequested = true;
+   try {
+     var o = window.screen && window.screen.orientation;
+     if (o && typeof o.lock === 'function') {
+       var p = o.lock('landscape');
+       if (p && typeof p.then === 'function') {
+         p.then(function () { if (!current()) unlock(); }, function () {});
+       }
+     }
+   } catch (_) {}
+ }
+ function resize() {
+   try { if (SMR.Engine && typeof SMR.Engine.resize === 'function') SMR.Engine.resize(); } catch (_) {}
+ }
+ function visible(el) {
+   if (!el || !el.isConnected) return false;
+   var cs = getComputedStyle(el);
+   return !el.hidden && cs.display !== 'none' && cs.visibility !== 'hidden' && el.getClientRects().length > 0;
+ }
+ var lastPositions = '';
+ function place() {
+   if (!gameBtn || gameBtn.hidden) return;
+   var pills = doc.querySelector('#smr-top-hud .smr-action-pills');
+   var top = 80, right = 17;
+   if (pills) {
+     var r = pills.getBoundingClientRect();
+     if (r.width > 0 && r.height > 0) {
+       top = Math.ceil(r.bottom + 8);
+       right = Math.max(8, Math.round(window.innerWidth - r.right));
+     }
+   }
+   // Avoid the boss bar or the optional FPS counter if either extends into this corner.
+   ['smr-boss-bar', 'smr-fps'].forEach(function (id) {
+     var el = doc.getElementById(id);
+     if (!visible(el)) return;
+     if (Number(getComputedStyle(el).opacity) === 0) return;
+     var b = el.getBoundingClientRect(), left = window.innerWidth - right - 44;
+     if (left < b.right && left + 44 > b.left && top < b.bottom && top + 44 > b.top) top = Math.ceil(b.bottom + 8);
+   });
+   var key = top + ':' + right;
+   if (key !== lastPositions) {
+     gameBtn.style.top = top + 'px';
+     gameBtn.style.right = 'max(' + right + 'px, env(safe-area-inset-right))';
+     lastPositions = key;
+   }
+ }
+ function sync() {
+   var active = !!current();
+   [titleBtn, gameBtn].forEach(function (b) {
+     if (!b) return;
+     var label = active ? 'Quitter le plein écran' : 'Plein écran';
+     if (b.getAttribute('aria-label') !== label || !b.firstChild) {
+       b.setAttribute('aria-label', label);
+       b.title = label;
+       b.dataset.active = active ? 'true' : 'false';
+       b.innerHTML = icon(active);
+     }
+   });
+   var mode = SMR.State && SMR.State.mode;
+   var hud = doc.getElementById('smr-hud-root');
+   if (!mode && hud) mode = hud.dataset.mode;
+   var lab = hud && hud.classList.contains('cc-lab-open');
+   if (titleBtn) titleBtn.hidden = !!lab;
+   if (gameBtn) {
+     var show = !lab && (mode === 'playing' || mode === 'boss_intro' || mode === 'paused');
+     if (gameBtn.hidden === show) gameBtn.hidden = !show;
+     place();
+   }
+ }
+ function scheduleResize() {
+   resize();
+   sync();
+   requestAnimationFrame(function () { resize(); sync(); });
+   timers.forEach(clearTimeout);
+   timers = [100, 300, 700].map(function (ms) { return setTimeout(function () { resize(); sync(); }, ms); });
+ }
+ function changed() {
+   var active = !!current();
+   pending = false;
+   if (active) lockLandscape();
+   else {
+     if (wasActive || lockRequested) unlock();
+     lockRequested = false;
+   }
+   wasActive = active;
+   scheduleResize();
+ }
+ function failed() {
+   pending = false;
+   showHint('Le plein écran n’a pas pu s’ouvrir. Réessaie.');
+   sync();
+ }
+ function toggle(e) {
+   if (e) { e.preventDefault(); e.stopPropagation(); }
+   if (!supported()) { showHint('Ajoute à l'écran d'accueil pour le plein écran'); return; }
+   if (pending && Date.now() - pendingAt < 1500) return;
+   pending = true; pendingAt = Date.now();
+   try {
+     var p;
+     if (current()) {
+       unlock();
+       if (doc.exitFullscreen) p = doc.exitFullscreen();
+       else if (doc.webkitExitFullscreen) p = doc.webkitExitFullscreen();
+       else if (doc.webkitCancelFullScreen) p = doc.webkitCancelFullScreen();
+     } else if (root.requestFullscreen && doc.fullscreenEnabled !== false) {
+       p = root.requestFullscreen({ navigationUI: 'hide' });
+     } else {
+       p = root.webkitRequestFullscreen();
+     }
+     if (p && typeof p.then === 'function') p.then(function () { pending = false; if (current()) lockLandscape(); sync(); }, failed);
+     else pending = false;
+   } catch (_) { failed(); }
+ }
+ function make(id) {
+   var b = doc.createElement('button');
+   b.type = 'button'; b.id = id; b.className = 'smr-fs-btn';
+   b.addEventListener('click', toggle);
+   ['pointerdown','pointerup','touchstart','touchend','mousedown'].forEach(function (type) {
+     b.addEventListener(type, function (e) { e.stopPropagation(); }, { passive: true });
+   });
+   ['keydown','keyup'].forEach(function (type) {
+     b.addEventListener(type, function (e) {
+       if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') e.stopPropagation();
+     });
+   });
+   return b;
+ }
+ function ensure() {
+   var tools = doc.querySelector('#smr-title-overlay .cc-tools');
+   if (tools && (!titleBtn || titleBtn.parentNode !== tools)) {
+     if (!titleBtn) titleBtn = make('smr-fs-title');
+     tools.appendChild(titleBtn);
+   }
+   sync();
+ }
+ function init() {
+   hint = doc.createElement('div'); hint.id = 'smr-fs-hint'; hint.setAttribute('role','status'); hint.hidden = true;
+   doc.body.appendChild(hint);
+   gameBtn = make('smr-fs-game'); gameBtn.hidden = true; doc.body.appendChild(gameBtn);
+   ensure();
+   if (SMR.Events && SMR.Events.on) {
+     SMR.Events.on('mode:changed', function () { ensure(); setTimeout(ensure, 0); });
+     SMR.Events.on('engine:ready', ensure);
+     SMR.Events.on('engine:resize', function () { sync(); });
+   }
+   // The HUD is created during boot; attach once it exists and follow mode/lab changes.
+   var attached = null;
+   function attach() {
+     var hud = doc.getElementById('smr-hud-root');
+     if (hud && hud !== attached) {
+       if (observer) observer.disconnect();
+       attached = hud;
+       observer = new MutationObserver(sync);
+       observer.observe(hud, { attributes:true, attributeFilter:['data-mode','class'] });
+       ensure();
+     }
+   }
+   attach();
+   window.setInterval(function () {
+     attach();
+     if (!titleBtn || !titleBtn.isConnected) ensure(); else sync();
+   }, 500);
+   doc.addEventListener('fullscreenchange', changed);
+   doc.addEventListener('webkitfullscreenchange', changed);
+   doc.addEventListener('fullscreenerror', failed);
+   doc.addEventListener('webkitfullscreenerror', failed);
+   ['resize','orientationchange','pageshow'].forEach(function (ev) { window.addEventListener(ev, scheduleResize); });
+   if (window.visualViewport) {
+     window.visualViewport.addEventListener('resize', function () { resize(); sync(); });
+   }
+   try {
+     if (window.screen && window.screen.orientation && window.screen.orientation.addEventListener) {
+       window.screen.orientation.addEventListener('change', scheduleResize);
+     }
+   } catch (_) {}
+ }
+ if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', init); else init();
 })();
 </script>
 </body>
