@@ -112,7 +112,14 @@ async function suite(baseline) {
   };
 
   async function press(page, sel) {
-    await page.locator(sel).tap({timeout:15000});
+    const point=await page.evaluate(sel=>{
+      const el=document.querySelector(sel);if(!el)return null;
+      const r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+      const hit=document.elementFromPoint(x,y);
+      return {x,y,hit:!!hit&&(hit===el||el.contains(hit)),under:hit?(hit.id||hit.className||hit.tagName):null};
+    },sel);
+    if(!point||!point.hit)throw new Error('Toucher impossible : '+sel+' '+JSON.stringify(point));
+    await page.touchscreen.tap(point.x,point.y);
   }
   async function state(page, sel) {
     return page.evaluate(sel=>({
@@ -133,10 +140,10 @@ async function suite(baseline) {
     await page.waitForTimeout(350);
     const c=await page.evaluate(()=>{
       const c=document.getElementById('game-canvas'),r=c.getBoundingClientRect();
-      return {cssW:r.width,cssH:r.height,w:c.width,h:c.height,vw:innerWidth,vh:innerHeight,dpr:devicePixelRatio,quality:SMR.State.settings.quality};
+      return {cssW:r.width,cssH:r.height,w:c.width,h:c.height,vw:innerWidth,vh:innerHeight,dpr:devicePixelRatio,quality:SMR.State.settings.quality,s20:!!SMR.State.settings.s20};
     });
     const cap=c.quality==='medium'?1:c.quality==='high'?1.35:1.75;
-    const dpr=Math.min(c.dpr,cap);
+    const dpr=c.s20?Math.min(c.dpr,1):Math.min(c.dpr,cap);
     check(name,Math.abs(c.cssW-c.vw)<=1&&Math.abs(c.cssH-c.vh)<=1&&c.vw===W&&c.vh===H&&
       Math.abs(c.w-Math.floor(W*dpr))<=1&&Math.abs(c.h-Math.floor(H*dpr))<=1&&c.w/c.cssW<=2,c);
   }
@@ -220,7 +227,7 @@ async function suite(baseline) {
             if(screenName==='game'){await o.page.evaluate(()=>SMR_TEST.startGame(3));await o.page.waitForTimeout(700);}
             const bs=await o.page.evaluate(findButtons);
             if(bs.length){
-              XXX
+              await press(o.page,'#'+bs[0].id);
               const hint=await o.page.locator('#smr-fs-hint').textContent().catch(()=> '');
               check(tag+' '+screenName+' sans API : indication',/Ajoute à l.écran d.accueil pour le plein écran/.test(hint||''),hint);
             }else check(tag+' '+screenName+' sans API : bouton masqué',false);
