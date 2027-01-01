@@ -43824,7 +43824,7 @@ window.addEventListener('DOMContentLoaded', () => {
  }
  function toggle(e) {
    if (e) { e.preventDefault(); e.stopPropagation(); }
-   if (!supported()) { showHint('Ajoute à l'écran d'accueil pour le plein écran'); return; }
+   if (!supported()) { showHint("Ajoute à l’écran d’accueil pour le plein écran"); return; }
    if (pending && Date.now() - pendingAt < 1500) return;
    pending = true; pendingAt = Date.now();
    try {
