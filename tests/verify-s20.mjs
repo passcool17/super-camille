@@ -128,11 +128,24 @@ async function suite(baseline) {
         }
         if(!baseline&&!args.includes('--quick')){
           await page.evaluate(()=>SMR.Engine.setMode('playing'));
-          await page.locator('#smr-btn-lab').tap({timeout:15000});
+          const touch=async sel=>{
+            const loc=page.locator(sel);
+            await loc.waitFor({state:'visible',timeout:15000});
+            await loc.scrollIntoViewIfNeeded({timeout:15000});
+            const point=await page.evaluate(sel=>{
+              const el=document.querySelector(sel),r=el.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+              const hit=document.elementFromPoint(x,y);
+              return {x,y,ok:!!hit&&(hit===el||el.contains(hit))};
+            },sel);
+            if(!point.ok)throw new Error('Toucher impossible : '+sel);
+            await page.touchscreen.tap(point.x,point.y);
+          };
+          await touch('#smr-btn-lab');
           const toggle=page.locator('#smr-s20-toggle');
+          await toggle.waitFor({state:'visible',timeout:5000}).catch(()=>{});
           check(tag+' réglage Mode S20 visible',await toggle.isVisible().catch(()=>false));
           if(await toggle.count()){
-            await toggle.tap();
+            await touch('#smr-s20-toggle');
             await page.waitForTimeout(800);
             let st=await page.evaluate(()=>({s20:SMR.State.settings.s20,saved:localStorage.getItem('super-camille-s20'),width:document.getElementById('game-canvas').width,scale:SMR.State.metrics.renderScale}));
             check(tag+' désactivation mémorisée',!st.s20&&st.saved==='high'&&st.width>W,st);
@@ -140,7 +153,7 @@ async function suite(baseline) {
             check(tag+' choix conservé après rechargement',await page.evaluate(()=>SMR.State.settings.s20===false));
             await go(page,{q:'low'});
             check(tag+' URL ?q=low prioritaire',await page.evaluate(()=>SMR.State.settings.s20===true));
-            await page.locator('#smr-btn-title-lab').tap({timeout:15000});
+            await touch('#smr-btn-title-lab');
             await page.evaluate(()=>SMR.Engine.setS20(true,true));
             await page.waitForTimeout(200);
             await go(page,{q:'high'});

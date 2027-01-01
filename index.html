@@ -6735,6 +6735,13 @@ void main() {
       if (r.thin && src[i * FLOATS + 27] > keepAt(d) + 0.1) continue;
       if (low) {
         const size = rad * px / d, rank = src[i * FLOATS + 27];
+        if (widthLow() ) {
+          if (r.decor) {
+            if (size < 11) continue;
+            if (r.veg && rad < 1.8 && n > 2 && rank > 0.28) continue;
+            if (rad < 2.5 && Math.abs(x - cam.target[0]) > (title ? 22 : 27)) continue;
+          } else if (size < 5.5) continue;
+        }
         if (r.decor) {
           if (size < (title ? 10 : 7)) continue;
           if (r.veg && rad < 1.8 && n > 2 && rank > (title ? 0.35 : d > 30 ? 0.28 : 0.45)) continue;
@@ -6773,6 +6780,7 @@ void main() {
     c.groups.forEach(function (g) { freePacked(gl, g); });
     c.groups.clear(); c.list.length = 0;
   }
+  function widthLow() { return global.innerWidth > global.innerHeight * 1.2; }
   function ownUVLow(name) {
     const W = SMR.WorldMeshes, m = W && W.meshUV;
     return !!(m && (m.has ? m.has(name) : Array.isArray(m) ? m.indexOf(name) >= 0 : !!m[name]));
@@ -6780,11 +6788,12 @@ void main() {
   function packedGroup(v) {
     const b = v.b, mat = SMR.Textures.getMaterial(b.material), p = (mat && mat.params) || {};
     const leaf = p.thin !== undefined ? !!p.thin : !!(mat && mat.baseName === 'foliage');
-    const authored = !leaf && !!b.mesh && b.mesh.startsWith('smr3_');
     const sw = b.sway || 0;
-    // Plants may share a similar amount of wind motion.
-    const motion = sw > 0 ? 1 : 0;
-    return b.material + '|' + (authored ? 1 : 0) + '|' + (ownUVLow(b.mesh) ? 1 : 0) + '|' +
+    // Low mode uses the cheaper far shader for non-leaf scenery, allowing
+    // authored and procedural pieces with the same material to share a draw.
+    // Foliage keeps its wind; other materials share one representative motion.
+    const motion = leaf && sw > 0 ? 1 : 0;
+    return b.material + '|' + (ownUVLow(b.mesh) ? 1 : 0) + '|' +
       (b.key !== undefined ? 1 : 0) + '|' + motion;
   }
 
@@ -7077,7 +7086,15 @@ void main() {
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-            g.b = a[0].b; g.count = ni; g.indexType = indexType; g.cls = a[0].cls;
+            const original = a[0].b;
+            const mat0 = SMR.Textures.getMaterial(original.material), pp0 = (mat0 && mat0.params) || {}; const leaf0 = pp0.thin !== undefined ? !!pp0.thin : !!(mat0 && mat0.baseName === 'foliage'); const swaySource = a.find(v => (v.b.sway || 0) > 0 && (leaf0 || v === a[0]));
+            g.b = Object.create(original);
+            // A non-authored name selects the FAR shader; retain UV selection.
+            g.b.mesh = original.mesh;
+            g.b.s20Packed = true;
+            g.b.sway = swaySource ? swaySource.b.sway : 0;
+            g.b.count = swaySource ? swaySource.b.count : original.count;
+            g.count = ni; g.indexType = indexType; g.cls = a[0].cls;
             seen.add(key); c.list.push(g);
           });
           c.groups.forEach(function (g, key) {
@@ -7105,6 +7122,11 @@ void main() {
       }
       ctx._far = false; gl.bindVertexArray(null);
       return c.list.length;
+    },
+    packedInfo() {
+      const out = [];
+      packedCaches.forEach(function (c) { for (const g of c.list) out.push({ material: g.b.material, tris: g.count / 3, mesh: g.b.mesh }); });
+      return out;
     },
     clearPacked(gl) {
       packedCaches.forEach(function (c) { freePackedCache(gl, c); });
@@ -7518,7 +7540,7 @@ void main() {
     const mat = SMR.Textures.getMaterial(b.material), p = mat.params;
     if (!R._glass) {
       const leaf = p.thin !== undefined ? !!p.thin : mat.baseName === 'foliage';
-      const authored = !leaf && b.mesh?.startsWith('smr3_');
+      const authored = !leaf && !b.s20Packed && b.mesh?.startsWith('smr3_');
       const c = leaf ? R._leafU : authored ? R._castU : R._far ? R._farU : R._pbrU;
       if (c !== R._curU) { gl.useProgram(leaf ? R._leafProg : authored ? R._castProg : R._far ? R._farProg : R._pbrProg); R._curU = c; R._instMat = null; }
     }
@@ -44458,6 +44480,6 @@ window.addEventListener('DOMContentLoaded', () => {
  }
  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
 })();
-<\/script>
+</script>
 </body>
 </html>
