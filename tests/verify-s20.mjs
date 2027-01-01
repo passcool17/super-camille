@@ -145,7 +145,9 @@ async function suite(baseline) {
           await toggle.waitFor({state:'visible',timeout:5000}).catch(()=>{});
           check(tag+' réglage Mode S20 visible',await toggle.isVisible().catch(()=>false));
           if(await toggle.count()){
+            await page.waitForFunction(()=>document.querySelector('#smr-lab-drawer').getAnimations({subtree:true}).every(a=>a.playState!=='running'),null,{timeout:5000}).catch(()=>{});
             await touch('#smr-s20-toggle');
+            await page.waitForFunction(()=>SMR.State.settings.s20===false,null,{timeout:10000}).catch(()=>{});
             await page.waitForTimeout(800);
             let st=await page.evaluate(()=>({s20:SMR.State.settings.s20,saved:localStorage.getItem('super-camille-s20'),width:document.getElementById('game-canvas').width,scale:SMR.State.metrics.renderScale}));
             check(tag+' désactivation mémorisée',!st.s20&&st.saved==='high'&&st.width>W,st);

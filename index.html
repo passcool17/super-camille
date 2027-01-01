@@ -44683,8 +44683,9 @@ window.addEventListener('DOMContentLoaded', () => {
      var head = drawer.querySelector('.smr-lab-head');
      drawer.insertBefore(section, head ? head.nextSibling : drawer.firstChild);
      button.addEventListener('click', function () {
-       if (!SMR.Engine || !SMR.Engine.setS20) return;
-       SMR.Engine.setS20(!S.settings.s20, true);
+       var engine = window.SMR && window.SMR.Engine;
+       if (!engine || !engine.setS20) return;
+       engine.setS20(!S.settings.s20, true);
        sync();
      });
    }
