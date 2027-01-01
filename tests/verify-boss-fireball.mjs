@@ -22,7 +22,7 @@ function check(name, cond, detail) {
 }
 
 function startServer() {
-  const mime = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.mp3': 'audio/mpeg', '.jpg': 'image/jpeg', '.png': 'image/png' };
+  const mime = { '.html': 'text/html', '.webmanifest':'application/manifest+json', '.js': 'text/javascript', '.json': 'application/json', '.mp3': 'audio/mpeg', '.jpg': 'image/jpeg', '.png': 'image/png' };
   const server = http.createServer((req, res) => {
     const u = decodeURIComponent((req.url || '/').split('?')[0]);
     const file = path.join(ROOT, u === '/' ? 'index.html' : u);

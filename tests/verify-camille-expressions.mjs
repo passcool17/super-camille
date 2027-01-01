@@ -19,7 +19,7 @@ function check(name, cond, detail) {
   else { console.log('FAIL', name, detail === undefined ? '' : JSON.stringify(detail)); failures.push(name); }
 }
 function startServer() {
-  const mime = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.mp3': 'audio/mpeg', '.jpg': 'image/jpeg', '.png': 'image/png', '.css': 'text/css' };
+  const mime = { '.html': 'text/html', '.webmanifest':'application/manifest+json', '.js': 'text/javascript', '.json': 'application/json', '.mp3': 'audio/mpeg', '.jpg': 'image/jpeg', '.png': 'image/png', '.css': 'text/css' };
   const server = http.createServer((req, res) => {
     const u = decodeURIComponent((req.url || '/').split('?')[0]);
     const file = path.join(ROOT, u === '/' ? 'index.html' : u);
