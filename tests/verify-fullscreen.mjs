@@ -220,7 +220,7 @@ async function suite(baseline) {
             if(screenName==='game'){await o.page.evaluate(()=>SMR_TEST.startGame(3));await o.page.waitForTimeout(700);}
             const bs=await o.page.evaluate(findButtons);
             if(bs.length){
-              await o.page.locator('#'+bs[0].id).tap();
+              XXX
               const hint=await o.page.locator('#smr-fs-hint').textContent().catch(()=> '');
               check(tag+' '+screenName+' sans API : indication',/Ajoute à l.écran d.accueil pour le plein écran/.test(hint||''),hint);
             }else check(tag+' '+screenName+' sans API : bouton masqué',false);
