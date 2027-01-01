@@ -154,6 +154,21 @@ Corrections après la QA de 24f053e. Le jeu reste inchangé dans les autres zone
 - Captures : previews/fullscreen-btn-412x915.png, previews/fullscreen-btn-915x412.png, previews/s20-before-after.png.
 - Non testé : plein écran et verrouillage de l’orientation sur le vrai S20 FE, et vrais FPS sur ce téléphone.
 
+- Mesures locales (appels de dessin / triangles), Chromium avec émulation mobile :
+
+| Écran | Zone | d1ba7d2 | Mode S20 |
+|---|---|---:|---:|
+| 412x915 | Menu | 269 / 1110797 | 37 / 96746 |
+| 412x915 | Aqueduc | 544 / 3671803 | 44 / 138492 |
+| 412x915 | Viaduc | 339 / 1008877 | 58 / 94203 |
+| 412x915 | Fonderie | 264 / 917371 | 45 / 132764 |
+| 412x915 | Récif | 86 / 233558 | 18 / 50976 |
+| 915x412 | Menu | 432 / 1635047 | 43 / 132633 |
+| 915x412 | Aqueduc | 818 / 5022390 | 48 / 217070 |
+| 915x412 | Viaduc | 554 / 1789202 | 64 / 162752 |
+| 915x412 | Fonderie | 452 / 1901885 | 51 / 215431 |
+| 915x412 | Récif | 85 / 259261 | 18 / 53908 |
+
 ## Prochaines étapes
 1. Validation mobile par `Testeur QA · jeux & apps` (412×915 portrait et 915×412 paysage, directions du pad, textes français, console et réseau).
 2. Ajout sur le Portail PassCool par Chef de cabinet une fois QA validé.

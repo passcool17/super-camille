@@ -103,6 +103,8 @@ function attachLogs(page, bag) {
 }
 
 async function ready(page, url) {
+  // Keep the original high-quality regression checks; --low tests Mode S20.
+  { const u = new URL(url); if (!u.searchParams.has('q')) { u.searchParams.set('q', args.includes('--low') ? 'low' : 'high'); url = u.href; } }
   await page.goto(url, { waitUntil: 'load', timeout: 120000 });
   await page.waitForFunction(() => window.__READY === true && window.CamilleProgress && document.getElementById('smr-boot-overlay')?.hidden, null, { timeout: 180000 });
 }
