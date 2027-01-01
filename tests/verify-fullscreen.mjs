@@ -89,7 +89,13 @@ async function suite(baseline) {
     const visible = el => {
       if (!el || el.hidden) return false;
       const r=el.getBoundingClientRect(), cs=getComputedStyle(el);
-      return r.width>0 && r.height>0 && cs.display!=='none' && cs.visibility!=='hidden' && Number(cs.opacity)>0.05;
+      if(!(r.width>0 && r.height>0 && cs.display!=='none' && cs.visibility!=='hidden' && Number(cs.opacity)>0.05))return false;
+      for(let p=el.parentElement;p&&p!==document.body;p=p.parentElement){
+        if(p.classList.contains('smr-hidden')||p.hidden)return false;
+        const pc=getComputedStyle(p);
+        if(pc.display==='none'||pc.visibility==='hidden'||Number(pc.opacity)<=0.05)return false;
+      }
+      return true;
     };
     const box=el=>{const r=el.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height};};
     const buttons=[...document.querySelectorAll('button,[role=button]')].filter(visible);
