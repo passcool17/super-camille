@@ -1474,6 +1474,7 @@
   }
 
   const Engine = {
+    setS20(enabled, remember) { return global.SMR_TEST.setS20(enabled, remember); },
     // Renderers must see the suspended take during a manual pause.
     get sceneMode(){return State.mode==='paused'?_suspendedMode:State.mode},
     canvas: null,
