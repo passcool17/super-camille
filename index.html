@@ -638,6 +638,24 @@
   // 3. SMR.State — Single Shared Runtime State
   // ============================================================================
 
+  function initialS20() {
+    var q = null;
+    try { q = new URLSearchParams(global.location.search).get('q'); } catch (_) {}
+    if (q === 'low') return true;
+    if (q === 'high') return false;
+    try {
+      var saved = global.localStorage.getItem('super-camille-s20');
+      if (saved === 'low') return true;
+      if (saved === 'high') return false;
+    } catch (_) {}
+    try {
+      if (global.matchMedia && global.matchMedia('(pointer: coarse)').matches) return true;
+      var sc = global.screen;
+      if (sc && Math.min(sc.width, sc.height) > 0 && Math.min(sc.width, sc.height) <= 600) return true;
+    } catch (_) {}
+    return false;
+  }
+
   const State = {
     mode: 'title',
     levelIndex: 0,
@@ -655,6 +673,7 @@
 
     settings: {
       quality: 'ultra',
+      s20: initialS20(),
       dofEnabled: true,
       dofAperture: 1.65,
       framing: 'follow',
@@ -1105,6 +1124,7 @@
 
   function _getMaxDprForQuality() {
     const q = State.settings.quality;
+    if (State.settings.s20) return 1.0;
     if (q === 'medium') return 1.0;
     if (q === 'high') return 1.35;
     return 1.75;
@@ -1987,6 +2007,24 @@
         Events.emit('settings:changed', { key: 'quality', value: quality, settings: State.settings });
       }
       return State.settings.quality;
+    },
+
+    setS20(enabled, remember) {
+      enabled = !!enabled;
+      State.settings.s20 = enabled;
+      if (remember) {
+        try { global.localStorage.setItem('super-camille-s20', enabled ? 'low' : 'high'); } catch (_) {}
+        try {
+          const u = new URL(global.location.href);
+          if (u.searchParams.has('q')) {
+            u.searchParams.set('q', enabled ? 'low' : 'high');
+            global.history.replaceState(global.history.state, '', u.pathname + u.search + u.hash);
+          }
+        } catch (_) {}
+      }
+      Engine.resize();
+      Events.emit('settings:changed', { key: 'quality', value: State.settings.quality, settings: State.settings });
+      return enabled;
     },
 
     setDof(enabled, aperture) {
@@ -6639,6 +6677,8 @@ void main() {
         const v=r.sph[4*j+k]; a[k]=Math.min(a[k],v-h); a[k+3]=Math.max(a[k+3],v+h)
       }
     }
+    r.veg = (b.sway || 0) > 0 || /grass|flower|flora|fern|ivy|shrub|bush|reed|leaf|leaves|clover|weed|kelp|seaweed|petal|blossom/i.test(String(b.mesh || '') + ' ' + String(b.material || ''));
+    r.decor = r.veg || String(b.key || '').startsWith('set:') || /pebble|rubble|debris|decor|shell|coral|rocklet/i.test(String(b.mesh || '') + ' ' + String(b.key || ''));
     r.chunks = chunks; r.count = n; r.plant = (b.sway || 0) > 0 && maxRad < 1.4; r.stale = true; r.thin = (b.sway || 0) > 0 && n > 40; if (b.castShadow !== false && !b.transparent && !r.plant) Batches.casterVersion++;
     gl.bindVertexArray(null);
     gl.bindBuffer(gl.ARRAY_BUFFER, r.buf); gl.bufferData(gl.ARRAY_BUFFER, r.data.subarray(0, n * FLOATS), gl.STATIC_DRAW);
@@ -6679,6 +6719,7 @@ void main() {
     }
     const ext=r.ext;
     const px = 984 / (2 * Math.tan(cam.fov / 2));
+    const low = !!SMR.State.settings.s20, title = low && SMR.State.mode === 'title';
     for (let i = 0; i < n; i++) {
       const o = i * 4, x = sp[o], y = sp[o + 1], z = sp[o + 2], rad = sp[o + 3]; let out = false;
       const dx=x-cx,dy=y-cy,dz=z-cz,range=Math.sqrt(dx*dx+dy*dy+dz*dz);
@@ -6692,7 +6733,16 @@ void main() {
       const d=Math.max(.5,range-SLACK);
       if (rad * px / d < (r.plant ? 2.2 : 1.3)) continue;
       if (r.thin && src[i * FLOATS + 27] > keepAt(d) + 0.1) continue;
-      const to = v2 && d + SLACK > tw.from ? v2 : v; if (d < to.near) to.near = d;
+      if (low) {
+        const size = rad * px / d, rank = src[i * FLOATS + 27];
+        if (r.decor) {
+          if (size < (title ? 10 : 7)) continue;
+          if (r.veg && rad < 1.8 && n > 2 && rank > (title ? 0.35 : d > 30 ? 0.28 : 0.45)) continue;
+          if (!r.veg && rad < 1.2 && n > 8 && rank > (title ? 0.4 : 0.55)) continue;
+          if (!r.veg && rad < 2.0 && d > (title ? 36 : 44)) continue;
+        } else if (size < (title ? 4.5 : 3.2)) continue;
+      }
+      const to = v2 && (low || d + SLACK > tw.from) ? v2 : v; if (d < to.near) to.near = d;
       const id=to.count++;
       // A zero-filled ID at a never-drawn slot must not look like an
       // actual cached transform for instance zero. An empty first view
@@ -6705,9 +6755,12 @@ void main() {
     }
     if (!r.side) r.side = new Float32Array(16);
     r.side.set(camPlanes);
-    r.vx = cx; r.vy = cy; r.vz = cz; r.stale = false; viewsChanged = true;
+    r.vx = cx; r.vy = cy; r.vz = cz; r.stale = false; viewsChanged = true; lowVersion++;
     upload(gl, r, v, r.mesh, r.b.mesh); if (v2) upload(gl, r, v2, SMR.Meshes.get(tw.name), tw.name);
   }
+  // Mode S20 combines compatible static instances into fewer draws.
+  let lowVersion = 0, lowModeSeen = null, lowTitleSeen = null;
+  const lowCaches = new Map();
   let viewsChanged = true; const viewList = [];
   function rankMat(v) { const m = SMR.Textures.getMaterial(v.b.material); return m && m.baseName === 'foliage' ? 1 : v.near > 22 ? 2 : 0; }
   const camPlanes = new Float32Array(16);
@@ -6715,7 +6768,7 @@ void main() {
   // the camera is standing still. Refresh its view, not the shadow map.
   SMR.Events.on('engine:resize',()=>{for(let i=0;i<recs.length;i++)recs[i].stale=true;});
   function keepAt(d) { let t = Math.min(1, Math.max(0, (d - 17) / 25)); t = t * t * (3 - 2 * t); return 1 - 0.72 * t; }     // same curve as crowd() in the shader
-  function freeRec(gl, r) { if (!r.plant) Batches.casterVersion++; for (const v of [r.view, r.view2]) if (v) { gl.deleteVertexArray(v.vao); gl.deleteBuffer(v.buf); } r.view = r.view2 = null; viewsChanged = true; gl.deleteVertexArray(r.vao); gl.deleteBuffer(r.buf); r.data = null; }
+  function freeRec(gl, r) { lowVersion++; if (!r.plant) Batches.casterVersion++; for (const v of [r.view, r.view2]) if (v) { gl.deleteVertexArray(v.vao); gl.deleteBuffer(v.buf); } r.view = r.view2 = null; viewsChanged = true; gl.deleteVertexArray(r.vao); gl.deleteBuffer(r.buf); r.data = null; }
   function cmp(p, q) { return p.b.material === q.b.material ? (p.b.mesh < q.b.mesh ? -1 : p.b.mesh > q.b.mesh ? 1 : 0) : (p.b.material < q.b.material ? -1 : 1); }
 
   function addDyn(gl, b, list) {
@@ -6772,7 +6825,16 @@ void main() {
     let last = null;
     for (let i = 0; i < items.length; i++) {
       const it = items[i], tw = twinOf(it.mesh); let name = it.mesh;
-      if (tw) { const c = SMR.State.camera.pos, M = it.matrix; if (Math.hypot(M[12] - c[0], M[13] - c[1], M[14] - c[2]) > tw.from) name = tw.name; }
+      if (tw) { const c = SMR.State.camera.pos, M = it.matrix; if (SMR.State.settings.s20 || Math.hypot(M[12] - c[0], M[13] - c[1], M[14] - c[2]) > tw.from) name = tw.name; }
+      if (crop && SMR.State.settings.s20 && !it.rig && !it.poseRow && /grass|flower|fern|ivy|leaf|leaves|petal|pebble|debris|rubble|shard|weed/i.test(String(name))) {
+        const pm = SMR.Meshes.get(name), M = it.matrix;
+        if (pm && pm.bounds) {
+          const ls = localSphere(pm), c = SMR.State.camera.pos;
+          const sc = Math.max(Math.hypot(M[0], M[1], M[2]), Math.hypot(M[4], M[5], M[6]), Math.hypot(M[8], M[9], M[10]));
+          const dist = Math.max(0.5, Math.hypot(M[12] - c[0], M[13] - c[1], M[14] - c[2]));
+          if (ls.r * sc / dist < 0.006 || (dist > 40 && ls.r * sc < 1.5)) continue;
+        }
+      }
       let r = S.map.get(name);
       if (!r) { r = makeRec(gl); r.b = _plain; S.map.set(name, r); }
       const m = r.count ? r.mesh : meshInfo(name);
@@ -6803,6 +6865,15 @@ void main() {
     casterVersion: 0,            // changes when static shadow casters do
     // Refresh view subsets: at most a few per frame, unless the camera jumped.
     updateViews(gl, cam) {
+      const lowNow = !!SMR.State.settings.s20, titleNow = lowNow && SMR.State.mode === 'title';
+      if (lowNow !== lowModeSeen || titleNow !== lowTitleSeen) {
+        if (lowModeSeen !== null || lowNow) {
+          for (let i = 0; i < recs.length; i++) recs[i].stale = true;
+          lowVersion++;
+        }
+        if (!lowNow && lowCaches.size) this.clearLow(gl);
+        lowModeSeen = lowNow; lowTitleSeen = titleNow;
+      }
       const m = cam.viewProj; for (let p = 0; p < 4; p++) {
         const s = p & 1 ? -1 : 1, a = p >> 1; let l = 0; for (let c = 0; c < 4; c++) camPlanes[p * 4 + c] = m[c * 4 + 3] + s * m[c * 4 + a];
         l = Math.hypot(camPlanes[p * 4], camPlanes[p * 4 + 1], camPlanes[p * 4 + 2]) || 1; for (let c = 0; c < 4; c++) camPlanes[p * 4 + c] /= l;
@@ -6831,7 +6902,68 @@ void main() {
       viewList.sort(function (p, q) { return p.cls - q.cls || Math.round((p.near - q.near) / 6) || (p.b.material < q.b.material ? -1 : p.b.material > q.b.material ? 1 : 0); });
       viewsChanged = false; return viewList;
     },
+    drawLowView(gl, filter, bind, ctx) {
+      let c = lowCaches.get(filter);
+      if (!c) lowCaches.set(filter, c = { version: -1, level: null, groups: new Map(), list: [] });
+      if (c.level !== SMR.State.level) {
+        c.groups.forEach(function (g) { gl.deleteVertexArray(g.vao); gl.deleteBuffer(g.buf); });
+        c.groups.clear(); c.level = SMR.State.level; c.version = -1;
+      }
+      if (c.version !== lowVersion) {
+        const L = this.views(), groups = new Map(), seen = new Set();
+        for (let i = 0; i < L.length; i++) {
+          const v = L[i];
+          if (!v.count || !filter(v.b)) continue;
+          const b = v.b, sw = b.sway || 0;
+          const key = b.mesh + '|' + b.material + '|' + sw + '|' + (sw > 0 && b.count > 40 ? 1 : 0) + '|' + (b.key !== undefined ? 1 : 0);
+          let a = groups.get(key);
+          if (!a) groups.set(key, a = []);
+          a.push(v);
+        }
+        c.list.length = 0;
+        groups.forEach(function (a, key) {
+          if (a.length === 1) { c.list.push(a[0]); return; }
+          let total = 0;
+          for (let j = 0; j < a.length; j++) total += a[j].count;
+          let g = c.groups.get(key);
+          if (!g) { g = makeRec(gl); c.groups.set(key, g); }
+          if (g.cap < total) { g.cap = Math.ceil(total * 1.25); g.data = new Float32Array(g.cap * FLOATS); }
+          let off = 0;
+          for (let j = 0; j < a.length; j++) {
+            g.data.set(a[j].data.subarray(0, a[j].count * FLOATS), off);
+            off += a[j].count * FLOATS;
+          }
+          g.b = a[0].b; g.count = total; g.cls = a[0].cls;
+          gl.bindVertexArray(null);
+          gl.bindBuffer(gl.ARRAY_BUFFER, g.buf);
+          gl.bufferData(gl.ARRAY_BUFFER, g.data, gl.DYNAMIC_DRAW, 0, total * FLOATS);
+          if (g.vbo !== a[0].mesh.vbo) setupVao(gl, g, a[0].mesh);
+          g.mesh = a[0].mesh;
+          seen.add(key);
+          c.list.push(g);
+        });
+        c.groups.forEach(function (g, key) {
+          if (!seen.has(key)) { gl.deleteVertexArray(g.vao); gl.deleteBuffer(g.buf); c.groups.delete(key); }
+        });
+        c.list.sort(function (a, b) { return a.cls - b.cls || (a.b.material < b.b.material ? -1 : a.b.material > b.b.material ? 1 : 0); });
+        c.version = lowVersion;
+      }
+      let n = 0;
+      for (let i = 0; i < c.list.length; i++) {
+        const v = c.list[i];
+        ctx._far = true; bind(gl, v.b, ctx); drawRec(gl, v, 0, v.count); n++;
+      }
+      ctx._far = false; gl.bindVertexArray(null);
+      return n;
+    },
+    clearLow(gl) {
+      lowCaches.forEach(function (c) {
+        c.groups.forEach(function (g) { gl.deleteVertexArray(g.vao); gl.deleteBuffer(g.buf); });
+      });
+      lowCaches.clear();
+    },
     drawView(gl, filter, bind, ctx, depthOnly) {
+      if (SMR.State.settings.s20 && !depthOnly) return this.drawLowView(gl, filter, bind, ctx);
       const L = this.views(); let n = 0;
       for (let i = 0; i < L.length; i++) { const v = L[i]; if (!filter(v.b) || (depthOnly && (v.plant || (v.cls === 1 && !ctx.leafDepth)))) continue; ctx._far = v.far; bind(gl, v.b, ctx); drawRec(gl, v, 0, v.count); n++; }
       ctx._far = false; gl.bindVertexArray(null); return n;
@@ -6913,7 +7045,7 @@ void main() {
     let r = byBatch.get(b);
     if (!r) { r = makeRec(this); r.b = b; byBatch.set(b, r); recs.push(r); b.dirty = true; sortNeeded = true; }
     const m = SMR.Meshes.get(b.mesh);
-    if (b.dirty || (m && m.vbo !== r.vbo)) buildStatic(this, r);
+    if (b.dirty || (m && m.vbo !== r.vbo)) { buildStatic(this, r); lowVersion++; }
   }
   function syncGone(r, b) { if (SMR.State.staticBatches.get(b.key) !== b) { freeRec(this, r); byBatch.delete(b); const k = recs.indexOf(r); if (k >= 0) recs.splice(k, 1); } }
   function plantFar(a) { const t = SMR.State.camera.target; return a[5] < -4.5 || a[2] > 6 || a[0] > t[0] + 13 || a[3] < t[0] - 13; }
@@ -7342,7 +7474,7 @@ void main() {
       stat.heroSamples=stat.otherSamples=stat.shadedTexels=stat.poseMatrices=0;
       if(layer){layer.serial++;layer.count=0}
       if(!layer||!layer.enabled||scene.settings.debugView||scene.mode==='title'||
-         scene.settings.quality==='medium'||scene.settings.fullRig===false)return;
+         scene.settings.quality==='medium'||scene.settings.s20||scene.settings.fullRig===false)return;
       const w=layer.w,h=layer.h,vp=scene.camera.viewProj,p=scene.player;
       if(!p||w*2>layer.limit[0]||h*2>layer.limit[1])return;
       const list=rq.opaque,sets=this.sets;
@@ -7926,7 +8058,7 @@ void main() {
       gl.uniform2f(u.uCameraNearFar, cam.near || 0.3, cam.far || 160);
       gl.uniform1f(u.uFogDensity, r.fogDensity); gl.uniform1f(u.uFogStart, r.fogStart); gl.uniform1f(u.uSkyFill, r.skyFill);
       gl.uniform1f(u.uGlobalWetness, w.wetness); gl.uniform1f(u.uRainIntensity, w.rainIntensity); gl.uniform1f(u.uAshIntensity, w.ashIntensity);
-      gl.uniform1f(u.uPomEnabled, s.pomEnabled ? 1 : 0); gl.uniform1f(u.uSssEnabled, s.sssEnabled ? 1 : 0); gl.uniform1i(u.uDebugView, s.debugView | 0);
+      gl.uniform1f(u.uPomEnabled, s.pomEnabled && !s.s20 ? 1 : 0); gl.uniform1f(u.uSssEnabled, s.sssEnabled && !s.s20 ? 1 : 0); gl.uniform1i(u.uDebugView, s.debugView | 0);
       gl.uniform1f(u.uLightGain, r.lightGain); gl.uniform1i(u.uLightCount, _lightN); gl.uniform1i(u.uLavaN, _lavaN); gl.uniform1f(u.uTriWorld, 0); gl.uniform4fv(u.uFill, r.fill); gl.uniform1f(u.uBodyTint, 0.6);
       if (_lightN) { gl.uniform4fv(u.uLightPosRad, _lightPosRadArr); gl.uniform4fv(u.uLightColorInt, _lightColorIntArr); gl.uniform3fv(u.uLightRad, _lightRad); }
       if (_lavaN) gl.uniform4fv(u.uLava, _lava);
@@ -7996,8 +8128,31 @@ void main() {
       this._computeLightMatrices(state);
       if (!((state.weather.lightning || 0) > 0.01) || state.levelIndex !== this._envLevel) { Env.update(gl, state, _sunDirNorm); this._envLevel = state.levelIndex; }
       this._packLights(state);
-      SMR.RenderBatches.fill(gl, 'casters', rq.shadows);
-      if (state.level && state.level.underwater) {
+      const s20 = !!state.settings.s20;
+      if (s20) {
+        if (!this._s20ShadowCleared) {
+          this._s20ShadowCleared = true;
+          gl.depthMask(true);
+          for (const fbo of [this._shadowFbo, this._farFbo, this._visFbo]) {
+            if (!fbo) continue;
+            gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.clearDepth(1.0); gl.clear(gl.DEPTH_BUFFER_BIT);
+          }
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        }
+        this._lastStats.shadowDraws = 0;
+      } else {
+        if (this._s20ShadowCleared) {
+          this._s20ShadowCleared = false;
+          this._seaShadowCleared = false;
+          for (const w of [_near, _far, _vis]) {
+            w.level = null; w.next.on = false; w.dirty = true;
+          }
+        }
+        SMR.RenderBatches.fill(gl, 'casters', rq.shadows);
+      }
+      if (s20) {
+        // Mode S20 skips shadow maps entirely.
+      } else if (state.level && state.level.underwater) {
         if (!this._seaShadowCleared) {
           this._seaShadowCleared = true;
           for (const fbo of [this._shadowFbo, this._farFbo, this._visFbo]) {
@@ -8050,7 +8205,7 @@ void main() {
       // A small positive offset protects the colour pass from its own depth
       // prepass. Metal may otherwise round identical coplanar depths in
       // opposite directions in a few 32 px tiles at grazing angles.
-      const doPre = this.prepass && !(state.level && state.level.underwater);
+      const doPre = !s20 && this.prepass && !(state.level && state.level.underwater);
       if(doPre){gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(.035,2);}
       if (doPre) { RB.drawView(gl, instOpaque, bindInstShadow, this, true); RB.draw(gl, true, false, instOpaque, bindInstShadow, this); }
       if (rq.opaque.length > 1) rq.opaque.sort(compareOpaqueItems);
@@ -8148,6 +8303,7 @@ void main() {
     dispose(gl) {
       const ctx = gl || this._gl;
       if (!ctx) return;
+      if (SMR.RenderBatches && SMR.RenderBatches.clearLow) SMR.RenderBatches.clearLow(ctx);
       if (this._inset?.p)ctx.deleteProgram(this._inset.p);
       if (this._skyProg) ctx.deleteProgram(this._skyProg);
       for (const e of this._surfaces || []) ctx.deleteProgram(e.p);
@@ -9076,7 +9232,7 @@ void main(){
     sidecar=null;
   }
   function makeRigTile(gl){
-    if(!_hdr||!_depthFormat24||!SMR.Renderer?._inset?.u?.uRig||SMR.State.settings.quality==='medium'){dropRigTile(gl);return}
+    if(!_hdr||!_depthFormat24||!SMR.Renderer?._inset?.u?.uRig||SMR.State.settings.quality==='medium'||SMR.State.settings.s20){dropRigTile(gl);return}
     const side=_width*_height>9e5?512:384;
     // This crop is independent of the scene resolution. During an
     // adaptive step, retain its allocation and each joint's last pose.
@@ -9148,6 +9304,7 @@ void main(){
   }
 
   function sceneScale() {
+    if (SMR.State && SMR.State.settings.s20) return 0.7;
     return Math.min(1, Math.sqrt(quality().cap / Math.max(1, _outW * _outH))) * _dyn.scale;
   }
 
@@ -10026,7 +10183,7 @@ void main(){
 
   function applyJitter(cam) {
     const M = SMR.Math;
-    if (!M || !_hdr || !_ok || (SMR.State.settings.debugView | 0) !== 0) return;
+    if (!M || !_hdr || !_ok || SMR.State.settings.s20 || (SMR.State.settings.debugView | 0) !== 0) return;
     const i = (_frame % 16) * 2;
     cam.proj[8] += HALTON[i] * 2 / _width;
     cam.proj[9] += HALTON[i + 1] * 2 / _height;
@@ -10147,6 +10304,7 @@ void main(){
   }
   function updateDynRes() {
     const S=SMR.State;
+    if (S.settings.s20) { S.metrics.renderScale = 0.7; return; }
     S.metrics.renderScale = Number(sceneScale().toFixed(2));
     if (S.mode!=='playing' && S.mode!=='boss_intro') return;
     const result=frameBudget(_dyn,_dt,S.metrics.targetMs||1000/60);
@@ -10400,6 +10558,8 @@ void main(){
       const State = SMR.State, settings = State.settings, cam = State.camera, W = State.weather || {};
       const dbg = settings.debugView | 0;
       const Q = quality();
+      const lowS20 = !!settings.s20;
+      if (lowS20) _reset = true;
       const biome = (State.level && State.level.biome) || (State.levelIndex === 1 ? 'cavern' : State.levelIndex === 2 ? 'citadel' : 'meadow');
       const bid = biome === 'cavern' ? 1 : biome === 'citadel' ? 2 : 0;
       const K = (SMR.SeaBloom && State.level && State.level.underwater) ? Object.assign({}, LOOK[bid], { bloom: LOOK[bid].bloom * 4 }) : LOOK[bid];
@@ -10425,6 +10585,19 @@ void main(){
         const sl = Math.hypot(sd[0], sd[1], sd[2]) || 1;
         for (let i = 0; i < 3; i++) _sunView[i] = (v[i] * sd[0] + v[4 + i] * sd[1] + v[8 + i] * sd[2]) / sl;
 
+        // Mode S20: keep exposure and colour grading only.
+        if (lowS20) {
+          if (P.down && P.expo && (_expoReset || _expoT + _dt > 0.066)) {
+            pass(gl, P.down, T.half);
+            tex(gl, 0, 'uSourceTex', color);
+            f2(gl, 'uTexel', 1 / _width, 1 / _height);
+            f1(gl, 'uFirst', 1);
+            draw(gl);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, T.half.tex);
+            gl.generateMipmap(gl.TEXTURE_2D);
+          }
+        } else {
         // Occlusion + contact
         if (P.ao) {
           pass(gl, P.ao, T.ao);
@@ -10562,6 +10735,8 @@ void main(){
           bloom = K.bloom;
         }
 
+        }
+
         // Exposure drifts slowly: 15 steps a second are plenty, at any refresh rate
         _expoT += _dt;
         if (P.expo && (_expoReset || _expoT > 0.066)) {
@@ -10586,7 +10761,7 @@ void main(){
       tex(gl, 4, 'uNoiseTex', noiseTexture());
       tex(gl, 5, 'uSoftTex', bloom > 0 ? T.half.tex : color);
       f1(gl, 'uSoft', bloom > 0 && settings.dofEnabled && ap <= WIDE ? 0.75 * Math.min(1, ap) : 0);
-      coc(gl, cam, settings.dofEnabled ? ap : 0);
+      coc(gl, cam, settings.dofEnabled && !lowS20 ? ap : 0);
       const flash = W.lightning || 0;
       f2(gl, 'uSrc', _width, _height);
       f2(gl, 'uOut', _outW, _outH);
@@ -29068,6 +29243,7 @@ void main(){
   }
 
   function _qualityScale() {
+    if (State.settings && State.settings.s20) return 0.35;
     const q = State.settings && State.settings.quality;
     if (q === 'medium') return 0.48;
     if (q === 'high') return 0.74;
@@ -30414,7 +30590,7 @@ void main(){
   const _basis = { r: [1, 0, 0], u: [0, 1, 0] };
   const sunC = [0, 0, 0], skyZ = [0, 0, 0], skyH = [0, 0, 0], fogL = [0, 0, 0];
 
-  WX.quality = function () { const q = State.settings && State.settings.quality; return q === 'medium' ? 0.48 : q === 'high' ? 0.74 : 1; };
+  WX.quality = function () { if (State.settings && State.settings.s20) return 0.35; const q = State.settings && State.settings.quality; return q === 'medium' ? 0.48 : q === 'high' ? 0.74 : 1; };
   const programs = [];
   WX.program = function (name, vs, fs) {
     const task = SMR.ShaderBatch.link(_gl, 'Weather_'+name, vs, fs);
@@ -41622,7 +41798,7 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
     if (_els.qualityBtns) {
       for (let i = 0; i < _els.qualityBtns.length; i++) {
         const b = _els.qualityBtns[i];
-        b.classList.toggle('active', b.dataset.val === s.quality);
+        b.classList.toggle('active', !s.s20 && b.dataset.val === s.quality);
       }
     }
     for (const b of _els.lensBtns||[]){
@@ -42122,6 +42298,12 @@ void main(){vec2 p=vW.xz;float n=texture(uNoise,p*.21+vS*3.).r*.6+texture(uNoise
       _els.qualityBtns[i].addEventListener('click', function (e) {
         AudioSynth.unlock();
         AudioSynth.playUiClick();
+        if (State.settings.s20 && SMR.Engine && SMR.Engine.setS20) {
+          State.settings.quality = e.currentTarget.dataset.val;
+          SMR.Engine.setS20(false, true);
+          _syncLabUI();
+          return;
+        }
         _emitSetting('quality', e.currentTarget.dataset.val);
       });
     }
@@ -43664,6 +43846,7 @@ window.addEventListener('DOMContentLoaded', () => {
       var text = Math.round(m.fps || 0) + ' fps · ' + Number(m.frameMs || 0).toFixed(1) + ' ms\n' +
         Math.round(m.drawCalls || 0) + ' draws · ' + Math.round(m.triangles || 0) + ' tris';
       if (typeof g === 'number' && isFinite(g)) text += '\nGPU tier ' + g;
+      if (S.State.settings && S.State.settings.s20) text += '\nMode S20';
       if (el.textContent !== text) el.textContent = text;
     }, 500);
   }
@@ -43909,5 +44092,65 @@ window.addEventListener('DOMContentLoaded', () => {
  if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', init); else init();
 })();
 </script>
+<style id="smr-s20-style">
+#smr-hud-root #smr-lab-drawer #smr-s20-toggle {
+ box-sizing:border-box;width:100%;min-height:48px;display:flex;align-items:center;justify-content:space-between;gap:12px;
+ padding:10px 12px;border:1px solid rgba(255,241,200,.38);border-radius:10px;
+ background:#172329;color:#fff6e4;font:inherit;font-size:14px;text-align:left;cursor:pointer;touch-action:manipulation;
+}
+#smr-hud-root #smr-lab-drawer #smr-s20-toggle[aria-checked="true"] {background:#413722;border-color:#ffce70;}
+#smr-s20-state {font-weight:700;color:#ffce70;}
+#smr-s20-help {margin:6px 0 0;color:#e0ddd2;font-size:12px;line-height:1.4;}
+</style>
+<script>
+// Mode S20: visible setting at the top of the settings drawer.
+(function () {
+ 'use strict';
+ var button = null, state = null;
+ function sync() {
+   var S = window.SMR && window.SMR.State;
+   var drawer = document.getElementById('smr-lab-drawer');
+   if (!S || !drawer) return;
+   if (!button || !button.isConnected) {
+     var section = document.createElement('div');
+     section.className = 'smr-lab-sec';
+     button = document.createElement('button');
+     button.id = 'smr-s20-toggle'; button.type = 'button';
+     button.setAttribute('role', 'switch');
+     button.setAttribute('aria-label', 'Mode S20');
+     button.setAttribute('aria-describedby', 'smr-s20-help');
+     var name = document.createElement('span'); name.textContent = 'Mode S20';
+     state = document.createElement('span'); state.id = 'smr-s20-state';
+     button.appendChild(name); button.appendChild(state);
+     var help = document.createElement('p'); help.id = 'smr-s20-help';
+     help.textContent = 'Graphismes allégés pour les téléphones. Le choix est mémorisé.';
+     section.appendChild(button); section.appendChild(help);
+     var head = drawer.querySelector('.smr-lab-head');
+     drawer.insertBefore(section, head ? head.nextSibling : drawer.firstChild);
+     button.addEventListener('click', function () {
+       if (!SMR.Engine || !SMR.Engine.setS20) return;
+       SMR.Engine.setS20(!S.settings.s20, true);
+       sync();
+     });
+   }
+   var on = !!S.settings.s20;
+   button.setAttribute('aria-checked', on ? 'true' : 'false');
+   var label = on ? 'Activé' : 'Désactivé';
+   if (state.textContent !== label) state.textContent = label;
+ }
+ function init() {
+   sync();
+   if (window.SMR && SMR.Events) {
+     SMR.Events.on('settings:changed', sync);
+     SMR.Events.on('mode:changed', sync);
+   }
+   document.addEventListener('click', function () { setTimeout(sync, 0); });
+   window.setInterval(function () {
+     if (!button || !button.isConnected) sync();
+   }, 1000);
+ }
+ if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init); else init();
+})();
+<\/script>
 </body>
 </html>
