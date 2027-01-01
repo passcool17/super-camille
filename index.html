@@ -6741,6 +6741,7 @@ void main() {
             if (r.veg && rad < 1.8 && n > 2 && rank > 0.28) continue;
             if (rad < 2.5 && Math.abs(x - cam.target[0]) > (title ? 22 : 27)) continue;
           } else if (size < 5.5) continue;
+          if (/^(foliage|tac_plant)/.test(String(r.b.material)) && n > 3 && rad < 3 && rank > 0.62) continue;
         }
         if (r.decor) {
           if (size < (title ? 10 : 7)) continue;
@@ -7038,7 +7039,8 @@ void main() {
             let nv = 0, ni = 0, instances = 0;
             const parts = [];
             for (const v of a) {
-              const data = SMR.Meshes.s20Data(v.mesh.name, false);
+              const decorative = /^(foliage|tac_plant)/.test(String(v.b.material));
+              const data = decorative ? SMR.Meshes.s20Decor(v.mesh.name) : SMR.Meshes.s20Data(v.mesh.name, false);
               if (!data) continue;
               nv += data.vertexCount * v.count;
               ni += data.indexCount * v.count;
@@ -13235,7 +13237,7 @@ void main(){
     const structural = /ground|terrain|edge_|ter[0-9]|wall_core|floor|platform|bridge|walkway/i.test(name);
     const small = raw.triCount < (detail ? 500 : 160);
     if (!small && !gpu._s20Mutable) {
-      const ratio = detail ? 0.65 : structural ? 0.55 : /ducat|coin|cache/i.test(name) ? 0.12 : 0.30;
+      const ratio = detail ? 0.45 : structural ? 0.55 : /ducat|coin|cache/i.test(name) ? 0.12 : 0.30;
       const target = Math.max(80, Math.floor(raw.triCount * ratio));
       const resolutions = [28, 18, 12, 8, 5, 3];
       let best = null;
@@ -13303,6 +13305,38 @@ void main(){
     },
 
     s20Data: function (name, detail) { return _s20GetData(name, !!detail); },
+    s20Decor: function (name) {
+      const data = _s20GetData(name, false), gpu = _gpuMeshes[name];
+      if (!data || !gpu || gpu._s20Mutable || data.triCount < 60) return data;
+      const key = name + ':decor', old = _s20Data.get(key);
+      if (old && old.source === gpu && old.base === data) return old.data;
+      const idx = data.indices, v = data.vertices, ntri = data.triCount;
+      const order = Array.from({length:ntri}, (_,t)=>t);
+      const areas = new Float32Array(ntri);
+      for(let t=0;t<ntri;t++){
+        const a=idx[t*3]*12,b=idx[t*3+1]*12,c=idx[t*3+2]*12;
+        const ux=v[b]-v[a],uy=v[b+1]-v[a+1],uz=v[b+2]-v[a+2];
+        const vx=v[c]-v[a],vy=v[c+1]-v[a+1],vz=v[c+2]-v[a+2];
+        areas[t]=Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx);
+      }
+      order.sort((a,b)=>areas[b]-areas[a] || a-b);
+      const keep=new Uint8Array(ntri), large=Math.ceil(ntri*0.25);
+      for(let i=0;i<ntri;i++){
+        const t=order[i];
+        if(i<large || ((Math.imul(t+11,2654435761)>>>0)%100)<32)keep[t]=1;
+      }
+      const out=[],remap=new Int32Array(data.vertexCount).fill(-1),used=[];
+      for(let t=0;t<ntri;t++)if(keep[t])for(let j=0;j<3;j++){
+        const k=idx[t*3+j];
+        if(remap[k]<0){remap[k]=used.length;used.push(k);}
+        out.push(remap[k]);
+      }
+      const vertices=new Float32Array(used.length*12);
+      for(let i=0;i<used.length;i++)vertices.set(v.subarray(used[i]*12,used[i]*12+12),i*12);
+      const result={vertices,indices:new Uint32Array(out),use32:true,vertexCount:used.length,indexCount:out.length,triCount:out.length/3,bounds:data.bounds};
+      _s20Data.set(key,{source:gpu,base:data,data:result});
+      return result;
+    },
     s20Exact: function (mesh) {
       if (mesh._s20Data) return mesh._s20Data;
       const g = _gpuMeshes[mesh.name], raw = _rawMeshes[mesh.name];
