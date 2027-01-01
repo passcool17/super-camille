@@ -145,6 +145,15 @@ Corrections après la QA de 24f053e. Le jeu reste inchangé dans les autres zone
 - Mesures locales 30 déc. (appels de dessin / triangles) : portrait x=19 : 88 / 283 096, x=60 : 89 / 295 098, x=95 : 86 / 269 750 ; paysage x=19 : 90 / 288 624, x=60 : 89 / 338 358, x=95 : 88 / 309 748.
 - Tests locaux : verify-sea complet réussi (lil-gui, compteur FPS, 0 erreur console/404) ; échecs démontrés sans correctif pour pièces, lumière, FPS masqué, FPS toujours visible et passage ; pad identique à la version précédente (Récif et Aqueduc, portrait et paysage) ; progression, boss, expressions et narines réussis. Pas encore testé sur un vrai S20 FE.
 
+## Plein écran et Mode S20 (31 déc. 2026)
+- Demandes de Pascal depuis son S20 FE : « mode plein ecran svp » (19:11) et « pourrais avoir un mode pour mon S20 ? » (19:15).
+- **Plein écran** : la version d1ba7d2 ne contenait aucun bouton ni code de plein écran, ni dans le menu ni dans le jeu. Un bouton de 44 × 44 px se trouve maintenant sur l’écran titre et dans le HUD, sous les boutons son, Labo et pause. Il demande le plein écran (avec repli WebKit), puis tente de verrouiller l’orientation en paysage ; un refus est ignoré. L’icône et le libellé suivent la sortie par le bouton, Échap ou Retour. Sans API de plein écran (iPhone), le bouton affiche « Ajoute à l’écran d’accueil pour le plein écran ».
+- **Manifeste** : manifest.webmanifest, plein écran pour l’application installée avec repli standalone. Orientation any pour conserver le jeu en portrait.
+- **Mode S20** : activé automatiquement sur mobile (pointeur tactile ou petit écran). Interrupteur en haut du Labo réalisme, mémorisé dans localStorage (super-camille-s20). ?q=low force le mode allégé, ?q=high force le rendu d’origine. Le mode allégé utilise pixelRatio 1 et une échelle de rendu de 0,7, désactive les ombres, le bloom et les effets de post-traitement (exposition et couleurs conservées), réduit la végétation et le décor lointain, simplifie les maillages et regroupe le décor statique et les objets mobiles par matériau. Le rendu d’origine reste disponible.
+- Tests : node tests/verify-fullscreen.mjs et node tests/verify-s20.mjs ; --prove-fail vérifie que le test échoue sur d1ba7d2.
+- Captures : previews/fullscreen-btn-412x915.png, previews/fullscreen-btn-915x412.png, previews/s20-before-after.png.
+- Non testé : plein écran et verrouillage de l’orientation sur le vrai S20 FE, et vrais FPS sur ce téléphone.
+
 ## Prochaines étapes
 1. Validation mobile par `Testeur QA · jeux & apps` (412×915 portrait et 915×412 paysage, directions du pad, textes français, console et réseau).
 2. Ajout sur le Portail PassCool par Chef de cabinet une fois QA validé.
