@@ -6772,6 +6772,8 @@ void main() {
   // coordinates and per-instance attributes are retained for the shader.
   const packedCaches = new Map();
   let packedStructure = 0;
+  const dynPacked = new Map();
+  let dynPackedLevel = null, dynPackedFrame = 0;
   function freePacked(gl, g) {
     gl.deleteVertexArray(g.vao); gl.deleteBuffer(g.vbo); gl.deleteBuffer(g.ibo);
     if (g.tex) gl.deleteTexture(g.tex);
@@ -6909,7 +6911,7 @@ void main() {
           for (let i = 0; i < recs.length; i++) recs[i].stale = true;
           lowVersion++;
         }
-        if (!lowNow && lowCaches.size) this.clearLow(gl);
+        if (!lowNow && (lowCaches.size || packedCaches.size || dynPacked.size)) this.clearLow(gl);
         lowModeSeen = lowNow; lowTitleSeen = titleNow;
       }
       const m = cam.viewProj; for (let p = 0; p < 4; p++) {
@@ -7123,12 +7125,115 @@ void main() {
       ctx._far = false; gl.bindVertexArray(null);
       return c.list.length;
     },
+    drawS20Dynamic(gl, bind, ctx, prepare) {
+      const S = streams.opaque, groups = new Map(), singles = [];
+      if (dynPackedLevel !== SMR.State.level) {
+        dynPacked.forEach(function(g){freePacked(gl,g);}); dynPacked.clear();
+        dynPackedLevel = SMR.State.level;
+      }
+      for (let i=0;i<S.n;i++) {
+        const q=S.runs[i], mesh=q.r.mesh;
+        const data=mesh.mode===gl.TRIANGLES ? SMR.Meshes.s20Exact(mesh) : null;
+        if(!data){singles.push(q);continue;}
+        const mat=SMR.Textures.getMaterial(q.material), pp=(mat&&mat.params)||{};
+        const leaf=pp.thin!==undefined?!!pp.thin:!!(mat&&mat.baseName==='foliage');
+        const shader=leaf?'LEAF':q.mesh&&q.mesh.startsWith('smr3_')?'SCULPT':'PBR';
+        const key=q.material+'|'+shader+'|'+(ownUVLow(q.mesh)?1:0);
+        let a=groups.get(key);
+        if(!a)groups.set(key,a=[]);
+        a.push({q,data});
+      }
+      const merged=[];
+      groups.forEach(function(a,key){if(a.length<2)singles.push(a[0].q);else merged.push({a,key});});
+      let count=0;
+      for(const q of singles){bind(gl,q,ctx);drawRec(gl,q.r,q.first,q.n);count++;}
+      gl.bindVertexArray(null);
+      if(merged.length&&!prepare()) {
+        for(const m of merged)for(const p of m.a){bind(gl,p.q,ctx);drawRec(gl,p.q.r,p.q.first,p.q.n);count++;}
+        gl.bindVertexArray(null);return count;
+      }
+      dynPackedFrame++;
+      const list=[];
+      for(const m of merged){
+        const a=m.a,key=m.key;
+        let g=dynPacked.get(key);
+        if(!g){
+          g={vao:gl.createVertexArray(),vbo:gl.createBuffer(),ibo:gl.createBuffer(),tex:gl.createTexture(),parts:[]};
+          dynPacked.set(key,g);
+        }
+        g.used=dynPackedFrame;
+        let same=g.parts.length===a.length;
+        if(same)for(let i=0;i<a.length;i++)if(g.parts[i].data!==a[i].data||g.parts[i].n!==a[i].q.n){same=false;break;}
+        if(!same){
+          let nv=0,ni=0,instances=0;
+          for(const p0 of a){nv+=p0.data.vertexCount*p0.q.n;ni+=p0.data.indexCount*p0.q.n;instances+=p0.q.n;}
+          const vertices=new Float32Array(nv*13);
+          const indexType=nv>65535?gl.UNSIGNED_INT:gl.UNSIGNED_SHORT;
+          const indices=nv>65535?new Uint32Array(ni):new Uint16Array(ni);
+          let vo=0,io=0,instance=0;
+          for(const p0 of a){
+            const d=p0.data,src=d.vertices,idx=d.indices;
+            for(let j=0;j<p0.q.n;j++){
+              for(let k=0;k<d.vertexCount;k++){
+                const a0=k*12,b0=(vo+k)*13;
+                vertices[b0]=src[a0];vertices[b0+1]=src[a0+1];vertices[b0+2]=src[a0+2];
+                vertices[b0+3]=src[a0+3];vertices[b0+4]=src[a0+4];vertices[b0+5]=src[a0+5];
+                vertices[b0+6]=src[a0+6];vertices[b0+7]=src[a0+7];vertices[b0+8]=src[a0+8];
+                vertices[b0+9]=src[a0+9];vertices[b0+10]=src[a0+10];vertices[b0+11]=src[a0+11];
+                vertices[b0+12]=instance;
+              }
+              for(let k=0;k<d.indexCount;k++)indices[io+k]=idx[k]+vo;
+              vo+=d.vertexCount;io+=d.indexCount;instance++;
+            }
+          }
+          gl.bindVertexArray(g.vao);
+          gl.bindBuffer(gl.ARRAY_BUFFER,g.vbo);gl.bufferData(gl.ARRAY_BUFFER,vertices,gl.STATIC_DRAW);
+          gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,g.ibo);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
+          for(let k=0;k<5;k++){
+            gl.enableVertexAttribArray(k);
+            gl.vertexAttribPointer(k,[3,3,4,2,1][k],gl.FLOAT,false,52,[0,12,24,40,48][k]);
+            gl.vertexAttribDivisor(k,0);
+          }
+          g.texH=Math.max(1,Math.ceil(instances*7/1024));
+          g.texData=new Float32Array(1024*g.texH*4);
+          g.parts=a.map(function(p0){return {data:p0.data,n:p0.q.n};});
+          g.count=ni;g.indexType=indexType;
+          const first=a[0].q;
+          g.b={mesh:first.mesh,material:first.material,sway:0,count:1,s20Dynamic:true};
+        }
+        let off=0;
+        for(const p0 of a){
+          const q=p0.q;
+          g.texData.set(q.r.data.subarray(q.first*FLOATS,(q.first+q.n)*FLOATS),off);
+          off+=q.n*FLOATS;
+        }
+        gl.activeTexture(gl.TEXTURE13);gl.bindSampler(13,null);gl.bindTexture(gl.TEXTURE_2D,g.tex);
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);
+        gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+        gl.pixelStorei(gl.UNPACK_ALIGNMENT,4);
+        if(!same){
+          gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,1024,g.texH,0,gl.RGBA,gl.FLOAT,g.texData);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+        }else gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,1024,g.texH,gl.RGBA,gl.FLOAT,g.texData);
+        list.push(g);
+      }
+      dynPacked.forEach(function(g,key){
+        if(dynPackedFrame-g.used>600){freePacked(gl,g);dynPacked.delete(key);}
+      });
+      if(list.length)count+=this.renderPacked(gl,{list},bind,ctx);
+      return count;
+    },
     packedInfo() {
       const out = [];
       packedCaches.forEach(function (c) { for (const g of c.list) out.push({ material: g.b.material, tris: g.count / 3, mesh: g.b.mesh }); });
       return out;
     },
     clearPacked(gl) {
+      dynPacked.forEach(function (g) { freePacked(gl, g); });
+      dynPacked.clear(); dynPackedLevel = null;
       packedCaches.forEach(function (c) { freePackedCache(gl, c); });
       packedCaches.clear();
     },
@@ -7541,7 +7646,7 @@ void main() {
     if (!R._glass) {
       const leaf = p.thin !== undefined ? !!p.thin : mat.baseName === 'foliage';
       const authored = !leaf && !b.s20Packed && b.mesh?.startsWith('smr3_');
-      const c = leaf ? R._leafU : authored ? R._castU : R._far ? R._farU : R._pbrU;
+      const c = leaf ? R._leafU : authored ? R._castU : R._far && !b.s20Dynamic ? R._farU : R._pbrU;
       if (c !== R._curU) { gl.useProgram(leaf ? R._leafProg : authored ? R._castProg : R._far ? R._farProg : R._pbrProg); R._curU = c; R._instMat = null; }
     }
     const u = R._curU;
@@ -7885,14 +7990,14 @@ void main() {
       if (this._s20Programs) return this._s20Programs !== 'failed';
       const made = {};
       let failed = false;
-      for (const tag of ['FAR', 'LEAF', 'SCULPT']) {
+      for (const tag of ['FAR', 'LEAF', 'SCULPT', 'PBR']) {
         let vs = G.PBR_VERT;
         vs = vs.replace('layout(location = 4) in mat4 iModel;', 'layout(location = 4) in float s20Instance;\nmat4 iModel;\nuniform highp sampler2D uS20Data;\nvec4 s20Fetch(int k) { int i = int(s20Instance + 0.5) * 7 + k; return texelFetch(uS20Data, ivec2(i % 1024, i / 1024), 0); }');
         vs = vs.replace('layout(location = 8) in vec4 iTint;', 'vec4 iTint;');
         vs = vs.replace('layout(location = 9) in vec4 iItem;', 'vec4 iItem;');
         vs = vs.replace('layout(location = 10) in vec4 iUvWet;', 'vec4 iUvWet; //');
         vs = vs.replace('void main() {\n  restN=aNormal;', 'void main() {\n  iModel = mat4(s20Fetch(0), s20Fetch(1), s20Fetch(2), s20Fetch(3));\n  iTint = s20Fetch(4); iItem = s20Fetch(5); iUvWet = s20Fetch(6);\n  restN=aNormal;');
-        const d = '#version 300 es\n#define INSTANCED 1\n#define ' + tag + ' 1';
+        const d = '#version 300 es\n#define INSTANCED 1' + (tag === 'PBR' ? '' : '\n#define ' + tag + ' 1');
         const p = createProgram(gl, vs.replace('#version 300 es', d), G.PBR_FRAG.replace('#version 300 es', d), 'S20 ' + tag, this.shaderErrors);
         if (!p) { failed = true; break; }
         const units = ['uAlbedoTex', 'uNormalHeightTex', 'uOrmSssTex', 'uMicroDetailTex', 'uNoiseTex', 'uShadowMap', 'uEnvCube', 'uIrrCube', 'uSkyVis', 'uShadowCmp', 'uFarCmp', 'uStainTex', 'uGroundAH'];
@@ -7908,6 +8013,35 @@ void main() {
       }
       this._s20Programs = made;
       return true;
+    },
+    _drawS20Dynamic(gl, state) {
+      const RB = SMR.RenderBatches;
+      const old = {
+        _pbrProg:this._pbrProg,_pbrU:this._pbrU,
+        _farProg: this._farProg, _farU: this._farU, _leafProg: this._leafProg, _leafU: this._leafU,
+        _castProg: this._castProg, _castU: this._castU
+      };
+      try {
+        return RB.drawS20Dynamic(gl, bindInstMain, this, () => {
+          if (!this._prepareS20Programs(gl)) return false;
+          const P = this._s20Programs;
+          this._pbrProg=P.PBR.p;this._pbrU=P.PBR.u;
+          this._farProg = P.FAR.p; this._farU = P.FAR.u;
+          this._leafProg = P.LEAF.p; this._leafU = P.LEAF.u;
+          this._castProg = P.SCULPT.p; this._castU = P.SCULPT.u;
+          for (const k of ['PBR','FAR', 'LEAF', 'SCULPT']) {
+            this._uploadFrameUniforms(gl, state, P[k].p, P[k].u); setBenders(gl, P[k].u);
+          }
+          this._curU = null; this._instMat = null;
+          return true;
+        });
+      } finally {
+        Object.assign(this, old);
+        gl.useProgram(this._pbrProg);
+        this._curU = this._pbrU; this._instMat = null;
+        gl.activeTexture(gl.TEXTURE0);
+        this._bindFrameTextures(gl);
+      }
     },
     _drawS20Static(gl, state) {
       const RB = SMR.RenderBatches;
@@ -8454,7 +8588,7 @@ void main() {
       this._uploadFrameUniforms(gl, state, this._leafProg, this._leafU); setBenders(gl, this._leafU);
       this._uploadFrameUniforms(gl, state, this._pbrProg, this._pbrU); setBenders(gl, this._pbrU);
       this._instMat = null; this._curU = this._pbrU; this._glass = false;
-      this._lastStats.opaqueDraws = RB.drawRuns(gl, 'opaque', bindInstMain, this);
+      this._lastStats.opaqueDraws = s20 ? this._drawS20Dynamic(gl, state) : RB.drawRuns(gl, 'opaque', bindInstMain, this);
       if (s20) this._drawS20Static(gl, state); else RB.drawView(gl, instOpaque, bindInstMain, this);
       RB.draw(gl, true, false, instOpaque, bindInstMain, this);
       gl.depthFunc(gl.LESS);
@@ -13047,7 +13181,7 @@ void main(){
 
   // Mode S20 only: lazy vertex-clustered versions; original meshes remain untouched.
   const _s20Data = new Map(), _s20Gpu = new Map();
-  function _s20Cluster(raw, res) {
+  function _s20Cluster(raw, res, loose) {
     const v = raw.vertices, idx = raw.indices, n = raw.vertexCount, b = raw.bounds;
     const dx = b.max[0] - b.min[0], dy = b.max[1] - b.min[1], dz = b.max[2] - b.min[2];
     const size = Math.max(dx, dy, dz, 1e-6), cell = size / res;
@@ -13059,7 +13193,7 @@ void main(){
       // Keep opposite-facing surfaces and separately dyed cloth apart.
       const nx = v[o + 3], ny = v[o + 4], nz = v[o + 5];
       const ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz);
-      const normal = ax >= ay && ax >= az ? (nx < 0 ? 0 : 1) : ay >= az ? (ny < 0 ? 2 : 3) : (nz < 0 ? 4 : 5);
+      const normal = loose ? 0 : ax >= ay && ax >= az ? (nx < 0 ? 0 : 1) : ay >= az ? (ny < 0 ? 2 : 3) : (nz < 0 ? 4 : 5);
       const cloth = v[o + 9] < -1.5;
       const q = res + 2;
       let key = ((x * q + y) * q + z) * 12 + normal + (cloth ? 6 : 0);
@@ -13111,6 +13245,41 @@ void main(){
         if (c.triCount <= target) break;
       }
       if (best && best.triCount < raw.triCount) data = best;
+      const greenery = /moss|leaves|leaf|avenuecorner|branch|bough|fern|ivy|vine|wild|tree_a_l|tree_b_l|sward|tuft|clover/i.test(name);
+      if (!detail && !structural && data.triCount > Math.max(700, raw.triCount * 0.45)) {
+        // Small disconnected leaves and shoots resist normal-aware clustering.
+        // Use adjacent positions, retaining representative colours and UVs.
+        for (const res of (greenery ? [20, 14, 10, 7, 5] : [20, 14, 10])) {
+          const c = _s20Cluster(raw, res, true);
+          if (!c.triCount) continue;
+          if (c.triCount < data.triCount) data = c;
+          if (data.triCount <= target) break;
+        }
+      }
+      if (!detail && greenery && data.triCount > 450) {
+        // Keep the larger surfaces and an even distribution of small leaves.
+        const idx = data.indices, v = data.vertices, ntri = data.triCount;
+        const areas = new Float32Array(ntri);
+        for (let t = 0; t < ntri; t++) {
+          const a = idx[t*3]*12, b = idx[t*3+1]*12, c = idx[t*3+2]*12;
+          const ux=v[b]-v[a], uy=v[b+1]-v[a+1], uz=v[b+2]-v[a+2];
+          const vx=v[c]-v[a], vy=v[c+1]-v[a+1], vz=v[c+2]-v[a+2];
+          areas[t]=Math.hypot(uy*vz-uz*vy, uz*vx-ux*vz, ux*vy-uy*vx);
+        }
+        const sorted=Array.from(areas).sort((a,b)=>b-a);
+        const keepLarge=Math.floor(ntri*0.35), threshold=sorted[Math.max(0,keepLarge-1)] || 0;
+        const out=[];
+        for(let t=0;t<ntri;t++){
+          if(areas[t]>=threshold || ((Math.imul(t+1,2654435761)>>>0)%100)<40)
+            out.push(idx[t*3],idx[t*3+1],idx[t*3+2]);
+        }
+        // Compact vertices so packing does not upload unused geometry.
+        const remap=new Int32Array(data.vertexCount).fill(-1), used=[];
+        for(let i=0;i<out.length;i++){const k=out[i];if(remap[k]<0){remap[k]=used.length;used.push(k);}out[i]=remap[k];}
+        const verts=new Float32Array(used.length*12);
+        for(let i=0;i<used.length;i++)verts.set(v.subarray(used[i]*12,used[i]*12+12),i*12);
+        data={vertices:verts,indices:new Uint32Array(out),use32:true,vertexCount:used.length,indexCount:out.length,triCount:out.length/3,bounds:raw.bounds};
+      }
     }
     _s20Data.set(key, { source: gpu, data });
     return data;
@@ -13134,6 +13303,11 @@ void main(){
     },
 
     s20Data: function (name, detail) { return _s20GetData(name, !!detail); },
+    s20Exact: function (mesh) {
+      if (mesh._s20Data) return mesh._s20Data;
+      const g = _gpuMeshes[mesh.name], raw = _rawMeshes[mesh.name];
+      return g === mesh && !g._s20Mutable && raw && raw.vertices && raw.indices ? raw : null;
+    },
     s20Mesh: function (name, detail) {
       const original = _gpuMeshes[name];
       if (!original || !_glRef) return original || null;
@@ -13144,6 +13318,7 @@ void main(){
       if (c && c.source === original) return c.mesh;
       if (c) { _glRef.deleteVertexArray(c.mesh.vao); _glRef.deleteBuffer(c.mesh.vbo); _glRef.deleteBuffer(c.mesh.ibo); }
       const mesh = _uploadMesh(_glRef, name, data);
+      mesh._s20Data = data;
       _s20Gpu.set(key, { source: original, mesh });
       return mesh;
     },
@@ -32070,7 +32245,8 @@ void main(){vec3 c;if(uGlow==1){float d=length(vQ*vec2(1.,1.15));vec2 q=vQ*vec2(
     if (evDirty || State.time - evLast < 1.2) { gl.uniform1i(u.uAuto, 0); gl.uniform4fv(u.uEv, ev); for (let k = 1; k >= 0; k--) { gl.uniform1i(u.uPart, k); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, NEV); } M.drawCalls += 2; if (evDirty) { evDirty = false; evLast = State.time; } }
     if (w.rainIntensity > 0.04) { const k = (760 * w.rainIntensity * q) | 0; gl.uniform1i(u.uAuto, 1); for (let a = 1; a >= 0; a--) { gl.uniform1i(u.uPart, a); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, k); } M.drawCalls += 2; M.triangles += k * 4; }
     if (WX.drawFlames) WX.drawFlames(gl, px);
-    if (WX.drawGas) WX.drawGas(gl);
+    const lowAir = !!State.settings.s20;
+    if (!lowAir && WX.drawGas) WX.drawGas(gl);
     if (WX.drawFlight) WX.drawFlight(gl);
     if (WX.drawSilt) WX.drawSilt(gl, px);
     gl.bindVertexArray(WX.emptyVao);
@@ -32079,7 +32255,7 @@ void main(){vec3 c;if(uGlow==1){float d=length(vQ*vec2(1.,1.15));vec2 q=vQ*vec2(
       gl.uniform4f(u.uMove, WX.rainX, WX.rainY, w.windX * 0.85, 0); gl.uniform1f(u.uRain, w.rainIntensity); gl.uniform1f(u.uPx, px);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); M.drawCalls++; M.triangles += n * 2;
     }
-    const mote = function (kind, n, amt) { if (amt < 0.03) return; n = (n * amt * q) | 0; u = WX.use(gl, P.mote); box(gl, u, cam, cam.target[1] + 1, 40, 22, 30); gl.uniform1i(u.uKind, kind); gl.uniform1f(u.uAmt, Math.min(1, amt * 1.4)); gl.uniform1f(u.uDrift, WX.driftX); gl.uniform1f(u.uPx, px); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); M.drawCalls++; M.triangles += n * 2; };
+    const mote = function (kind, n, amt) { if (amt < 0.03 || (lowAir && kind !== 0)) return; n = (n * amt * q) | 0; u = WX.use(gl, P.mote); box(gl, u, cam, cam.target[1] + 1, 40, 22, 30); gl.uniform1i(u.uKind, kind); gl.uniform1f(u.uAmt, Math.min(1, amt * 1.4)); gl.uniform1f(u.uDrift, WX.driftX); gl.uniform1f(u.uPx, px); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n); M.drawCalls++; M.triangles += n * 2; };
     mote(0, 900, w.ashIntensity); mote(1, 300, w.ashIntensity); mote(2, 260, WX.mist || 0);
   };
 })(typeof window !== 'undefined' ? window : globalThis);
