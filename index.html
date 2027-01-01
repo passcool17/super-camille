@@ -43846,7 +43846,6 @@ window.addEventListener('DOMContentLoaded', () => {
       var text = Math.round(m.fps || 0) + ' fps · ' + Number(m.frameMs || 0).toFixed(1) + ' ms\n' +
         Math.round(m.drawCalls || 0) + ' draws · ' + Math.round(m.triangles || 0) + ' tris';
       if (typeof g === 'number' && isFinite(g)) text += '\nGPU tier ' + g;
-      if (S.State.settings && S.State.settings.s20) text += '\nMode S20';
       if (el.textContent !== text) el.textContent = text;
     }, 500);
   }
@@ -43975,7 +43974,10 @@ window.addEventListener('DOMContentLoaded', () => {
    var hud = doc.getElementById('smr-hud-root');
    if (!mode && hud) mode = hud.dataset.mode;
    var lab = hud && hud.classList.contains('cc-lab-open');
-   if (titleBtn) titleBtn.hidden = !!lab;
+   if (titleBtn) {
+     var hideTitle = !!lab || (mode !== 'title' && mode !== undefined);
+     if (titleBtn.hidden !== hideTitle) titleBtn.hidden = hideTitle;
+   }
    if (gameBtn) {
      var show = !lab && (mode === 'playing' || mode === 'boss_intro' || mode === 'paused');
      if (gameBtn.hidden === show) gameBtn.hidden = !show;
